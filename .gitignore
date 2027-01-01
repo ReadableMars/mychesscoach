@@ -1,0 +1,47 @@
+# Environment & Secrets
+.env
+.env.*
+*.key
+*.pem
+*.p12
+*.pfx
+*.crt
+*secret*
+*token*
+*credential*
+*password*
+
+# Databases & Logs
+*.db
+*.sqlite
+*.sqlite3
+*.log
+npm-debug.log*
+
+# Dependencies & Build Outputs
+node_modules/
+dist/
+build/
+release/
+bin/
+obj/
+.venv/
+__pycache__/
+*.tsbuildinfo
+
+# IDE & Tool Caches
+.vs/
+.idea/
+.vscode/
+.serena/
+.DS_Store
+Thumbs.db
+
+# Media & Large Project Files
+*.mp4
+*.mov
+*.avi
+*.wav
+*.mp3
+*.aep
+*.psd
