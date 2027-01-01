@@ -43,6 +43,7 @@ import {
   type CropBox,
   type PieceCode,
 } from '../lib/boardOcr';
+import { useI18n, type TranslationKey } from '../lib/i18n';
 
 interface BoardOcrModalProps {
   open: boolean;
@@ -56,19 +57,19 @@ interface BoardOcrModalProps {
 
 type DragHandle = 'move' | 'nw' | 'ne' | 'sw' | 'se';
 
-const PIECE_LABEL_TR: Record<PieceCode, string> = {
-  K: 'Beyaz Şah',
-  Q: 'Beyaz Vezir',
-  R: 'Beyaz Kale',
-  B: 'Beyaz Fil',
-  N: 'Beyaz At',
-  P: 'Beyaz Piyon',
-  k: 'Siyah Şah',
-  q: 'Siyah Vezir',
-  r: 'Siyah Kale',
-  b: 'Siyah Fil',
-  n: 'Siyah At',
-  p: 'Siyah Piyon',
+const PIECE_LABEL_KEY: Record<PieceCode, TranslationKey> = {
+  K: 'piece.K',
+  Q: 'piece.Q',
+  R: 'piece.R',
+  B: 'piece.B',
+  N: 'piece.N',
+  P: 'piece.P',
+  k: 'piece.k',
+  q: 'piece.q',
+  r: 'piece.r',
+  b: 'piece.b',
+  n: 'piece.n',
+  p: 'piece.p',
 };
 
 const WHITE_PALETTE: PieceCode[] = ['K', 'Q', 'R', 'B', 'N', 'P'];
@@ -87,6 +88,7 @@ export const BoardOcrModal: React.FC<BoardOcrModalProps> = ({
   onPlayInBot,
   onOpenInRepertoire,
 }) => {
+  const { t } = useI18n();
   const [imageDataUrl, setImageDataUrl] = useState<string | null>(initialImageDataUrl);
   const [scanning, setScanning] = useState(false);
   const [scanMode, setScanMode] = useState<'gemini' | 'offline'>(
@@ -149,13 +151,13 @@ export const BoardOcrModal: React.FC<BoardOcrModalProps> = ({
         setScanWarning(result.warning ?? null);
       } catch (err) {
         setScanWarning(
-          err instanceof Error ? err.message : 'Tahta taranırken bir hata oluştu.',
+          err instanceof Error ? err.message : t('ocr.errScan'),
         );
       } finally {
         setScanning(false);
       }
     },
-    [geminiApiKey],
+    [geminiApiKey, t],
   );
 
   // Sync incoming initial image whenever modal opens with a pasted image
@@ -263,9 +265,9 @@ export const BoardOcrModal: React.FC<BoardOcrModalProps> = ({
           }
         }
       }
-      setScanWarning('Panoda satranç tahtası görseli bulunamadı. Önce ekran görüntüsü kopyalayın.');
+      setScanWarning(t('ocr.errNoClipImg'));
     } catch {
-      setScanWarning('Pano okunamadı — doğrudan Ctrl+V yapabilir veya görsel sürükleyebilirsiniz.');
+      setScanWarning(t('ocr.errClipRead'));
     }
   };
 
@@ -433,7 +435,7 @@ export const BoardOcrModal: React.FC<BoardOcrModalProps> = ({
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="text-base sm:text-lg font-semibold text-white">
-                  Satranç Tahtası OCR — Fotoğraftan FEN Tarayıcı
+                  {t('ocr.title')}
                 </h2>
                 <span
                   className={`glass-pill text-[11px] ${
@@ -443,11 +445,11 @@ export const BoardOcrModal: React.FC<BoardOcrModalProps> = ({
                   }`}
                 >
                   <Sparkles className="h-3 w-3" />
-                  {scanMode === 'gemini' ? 'Gemini 2.5 Flash Vision' : 'Çevrimdışı Yerel CV'}
+                  {scanMode === 'gemini' ? t('ocr.geminiMode') : t('ocr.offlineMode')}
                 </span>
               </div>
               <p className="text-xs text-slate-400">
-                Her yerden <kbd className="rounded bg-white/10 px-1 py-0.5 text-[10px]">Ctrl+V</kbd> yapıştırın, sürükleyip bırakın veya dosya yükleyin
+                {t('ocr.subtitle')}
               </p>
             </div>
           </div>
@@ -460,10 +462,10 @@ export const BoardOcrModal: React.FC<BoardOcrModalProps> = ({
                 className="glass-btn px-3 py-1.5 text-xs"
               >
                 <Upload className="h-3.5 w-3.5" />
-                Başka Görsel
+                {t('ocr.anotherImage')}
               </button>
             )}
-            <button type="button" onClick={onClose} className="glass-btn p-2" title="Kapat">
+            <button type="button" onClick={onClose} className="glass-btn p-2" title={t('common.close')}>
               <X className="h-4 w-4" />
             </button>
           </div>
@@ -485,11 +487,10 @@ export const BoardOcrModal: React.FC<BoardOcrModalProps> = ({
             </div>
             <div className="space-y-1 max-w-md">
               <h3 className="text-base font-semibold text-white">
-                Satranç Tahtası Ekran Görüntüsü veya Fotoğrafı Yükleyin
+                {t('ocr.uploadTitle')}
               </h3>
               <p className="text-xs text-slate-400 leading-relaxed">
-                Lichess, Chess.com, YouTube veya kamera fotoğrafını panoya kopyalayıp{' '}
-                <strong className="text-slate-200">Ctrl+V</strong> ile yapıştırabilir veya buraya sürükleyip bırakabilirsiniz.
+                {t('ocr.uploadDesc')}
               </p>
             </div>
             <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
@@ -499,7 +500,7 @@ export const BoardOcrModal: React.FC<BoardOcrModalProps> = ({
                 className="glass-btn glass-btn-emerald px-4 py-2.5 text-xs"
               >
                 <ClipboardPaste className="h-4 w-4" />
-                Panodan Yapıştır (Ctrl+V)
+                {t('ocr.pasteBtn')}
               </button>
               <button
                 type="button"
@@ -507,7 +508,7 @@ export const BoardOcrModal: React.FC<BoardOcrModalProps> = ({
                 className="glass-btn glass-btn-primary px-4 py-2.5 text-xs"
               >
                 <Upload className="h-4 w-4" />
-                Görsel Dosyası Seç
+                {t('ocr.chooseFile')}
               </button>
             </div>
             {scanWarning && (
@@ -523,7 +524,7 @@ export const BoardOcrModal: React.FC<BoardOcrModalProps> = ({
             <div className="space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-semibold text-slate-200">
-                  1. Kaynak Görsel &amp; 8×8 Yeşil Hizalama Izgarası
+                  {t('ocr.step1')}
                 </span>
                 <button
                   type="button"
@@ -536,7 +537,7 @@ export const BoardOcrModal: React.FC<BoardOcrModalProps> = ({
                   ) : (
                     <RefreshCw className="h-3.5 w-3.5" />
                   )}
-                  Izgarayı Yeniden Tara
+                  {t('ocr.rescan')}
                 </button>
               </div>
 
@@ -550,7 +551,7 @@ export const BoardOcrModal: React.FC<BoardOcrModalProps> = ({
                 >
                   <img
                     src={imageDataUrl}
-                    alt="Taranan satranç tahtası"
+                    alt={t('ocr.scannedAlt')}
                     draggable={false}
                     className="block max-h-[390px] max-w-full w-auto h-auto rounded-lg pointer-events-none select-none"
                   />
@@ -602,8 +603,8 @@ export const BoardOcrModal: React.FC<BoardOcrModalProps> = ({
                       <Loader2 className="h-7 w-7 animate-spin text-emerald-300" />
                       <span className="text-xs font-medium text-emerald-100">
                         {geminiApiKey.trim()
-                          ? 'Gemini Vision tahtayı okuyor...'
-                          : 'Çevrimdışı CV kareleri analiz ediyor...'}
+                          ? t('ocr.readingGemini')
+                          : t('ocr.readingOffline')}
                       </span>
                     </div>
                   )}
@@ -611,15 +612,14 @@ export const BoardOcrModal: React.FC<BoardOcrModalProps> = ({
               </div>
 
               <p className="text-[11px] text-slate-400">
-                Kenar kesildiyse yeşil köşeleri tahtanın 4 köşesine hizalayıp{' '}
-                <strong className="text-slate-200">Izgarayı Yeniden Tara</strong>&apos;ya tıklayın.
+                {t('ocr.cropTip')}
               </p>
 
               {/* Notice if using Offline CV with 1-click Settings shortcut */}
               {!geminiApiKey.trim() && (
                 <div className="rounded-xl bg-sky-500/10 border border-sky-400/25 px-3.5 py-2.5 flex items-center justify-between gap-3">
                   <div className="text-xs text-sky-100/90 leading-snug">
-                    <strong>Çevrimdışı CV aktif:</strong> Temiz ekran görüntüleri için hızlıdır. Kamera fotoğrafı veya özel temalar için ücretsiz Gemini Vision anahtarı ekleyebilirsiniz.
+                    <strong>{t('ocr.offlineNoticeTitle')}</strong> {t('ocr.offlineNoticeBody')}
                   </div>
                   <button
                     type="button"
@@ -630,7 +630,7 @@ export const BoardOcrModal: React.FC<BoardOcrModalProps> = ({
                     className="glass-btn px-2.5 py-1.5 text-[11px] shrink-0 text-sky-200 border-sky-300/35"
                   >
                     <Settings className="h-3.5 w-3.5" />
-                    Ayarlar
+                    {t('sidebar.settings')}
                   </button>
                 </div>
               )}
@@ -648,12 +648,12 @@ export const BoardOcrModal: React.FC<BoardOcrModalProps> = ({
               {/* Status Pill Row */}
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs font-semibold text-slate-200">
-                  2. Doğrulama &amp; Tek Tıkla Düzeltme
+                  {t('ocr.step2')}
                 </span>
                 {validation.valid ? (
                   <span className="glass-pill bg-emerald-500/20 text-emerald-200 border-emerald-400/40">
                     <CheckCircle2 className="h-3.5 w-3.5" />
-                    Geçerli Pozisyon
+                    {t('ocr.validPos')}
                   </span>
                 ) : (
                   <span className="glass-pill bg-rose-500/20 text-rose-200 border-rose-400/40">
@@ -673,7 +673,7 @@ export const BoardOcrModal: React.FC<BoardOcrModalProps> = ({
                   <div
                     className="cg-board-wrap relative cursor-crosshair"
                     onClick={handleBoardSquareClick}
-                    title="Seçili taşı yerleştirmek/silmek için herhangi bir kareye tıklayın"
+                    title={t('ocr.clickSquareTip')}
                   >
                     <div ref={cgContainerRef} className="h-full w-full pointer-events-none" />
                     {/* Subtle Amber Square Tint on Low-Confidence Squares */}
@@ -704,7 +704,7 @@ export const BoardOcrModal: React.FC<BoardOcrModalProps> = ({
                 {/* Mini 1-Click Piece Palette */}
                 <div className="flex-1 w-full space-y-2.5">
                   <div className="text-[11px] text-slate-400">
-                    Bir taş seçip tahtadaki kareye tıklayın (aynı taşa tekrar tıklamak siler):
+                    {t('ocr.paletteHelp')}
                   </div>
 
                   {/* White Pieces */}
@@ -719,11 +719,11 @@ export const BoardOcrModal: React.FC<BoardOcrModalProps> = ({
                             ? 'bg-sky-400/30 border-sky-300 shadow-[0_0_10px_rgba(56,189,248,0.4)]'
                             : 'bg-white/[0.06] border-white/10 hover:bg-white/[0.14]'
                         }`}
-                        title={PIECE_LABEL_TR[code]}
+                        title={t(PIECE_LABEL_KEY[code])}
                       >
                         <img
                           src={svgToDataUri(PIECE_SVG_STRINGS[code])}
-                          alt={PIECE_LABEL_TR[code]}
+                          alt={t(PIECE_LABEL_KEY[code])}
                           className="h-8 w-8 pointer-events-none"
                         />
                       </button>
@@ -742,11 +742,11 @@ export const BoardOcrModal: React.FC<BoardOcrModalProps> = ({
                             ? 'bg-sky-400/30 border-sky-300 shadow-[0_0_10px_rgba(56,189,248,0.4)]'
                             : 'bg-white/[0.06] border-white/10 hover:bg-white/[0.14]'
                         }`}
-                        title={PIECE_LABEL_TR[code]}
+                        title={t(PIECE_LABEL_KEY[code])}
                       >
                         <img
                           src={svgToDataUri(PIECE_SVG_STRINGS[code])}
-                          alt={PIECE_LABEL_TR[code]}
+                          alt={t(PIECE_LABEL_KEY[code])}
                           className="h-8 w-8 pointer-events-none"
                         />
                       </button>
@@ -765,7 +765,7 @@ export const BoardOcrModal: React.FC<BoardOcrModalProps> = ({
                       }`}
                     >
                       <Eraser className="h-3.5 w-3.5" />
-                      Silgi
+                      {t('ocr.eraser')}
                     </button>
                     <button
                       type="button"
@@ -777,7 +777,7 @@ export const BoardOcrModal: React.FC<BoardOcrModalProps> = ({
                       className="glass-btn px-2.5 py-1.5 text-xs"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
-                      Temizle
+                      {t('ocr.clear')}
                     </button>
                     <button
                       type="button"
@@ -788,14 +788,15 @@ export const BoardOcrModal: React.FC<BoardOcrModalProps> = ({
                       }}
                       className="glass-btn px-2.5 py-1.5 text-xs"
                     >
-                      Başlangıç
+                      {t('ocr.startPos')}
                     </button>
                   </div>
 
                   {uncertain.length > 0 && (
                     <div className="rounded-lg bg-amber-400/15 border border-amber-300/35 px-2.5 py-1.5 text-[11px] text-amber-100">
-                      Sarı kareler düşük güvenli ({uncertain.slice(0, 8).join(', ')}
-                      {uncertain.length > 8 ? ` +${uncertain.length - 8}` : ''}). Kontrol edin.
+                      {t('ocr.uncertainNotice', {
+                        squares: `${uncertain.slice(0, 8).join(', ')}${uncertain.length > 8 ? ` +${uncertain.length - 8}` : ''}`,
+                      })}
                     </div>
                   )}
                 </div>
@@ -807,7 +808,7 @@ export const BoardOcrModal: React.FC<BoardOcrModalProps> = ({
                 <div className="space-y-1.5">
                   <span className="text-[11px] font-medium text-slate-400 flex items-center gap-1">
                     <RotateCw className="h-3 w-3" />
-                    Alttaki Renk (180°)
+                    {t('ocr.bottomColor')}
                   </span>
                   <div className="grid grid-cols-2 gap-1">
                     <button
@@ -817,7 +818,7 @@ export const BoardOcrModal: React.FC<BoardOcrModalProps> = ({
                         bottomColor === 'white' ? 'glass-btn-primary' : ''
                       }`}
                     >
-                      Beyaz
+                      {t('common.white')}
                     </button>
                     <button
                       type="button"
@@ -826,14 +827,14 @@ export const BoardOcrModal: React.FC<BoardOcrModalProps> = ({
                         bottomColor === 'black' ? 'glass-btn-primary' : ''
                       }`}
                     >
-                      Siyah
+                      {t('common.black')}
                     </button>
                   </div>
                 </div>
 
                 {/* Sıra Kimde */}
                 <div className="space-y-1.5">
-                  <span className="text-[11px] font-medium text-slate-400">Sıra Kimde</span>
+                  <span className="text-[11px] font-medium text-slate-400">{t('ocr.sideToMove')}</span>
                   <div className="grid grid-cols-2 gap-1">
                     <button
                       type="button"
@@ -842,7 +843,7 @@ export const BoardOcrModal: React.FC<BoardOcrModalProps> = ({
                         turn === 'w' ? 'glass-btn-primary' : ''
                       }`}
                     >
-                      Beyaz
+                      {t('common.white')}
                     </button>
                     <button
                       type="button"
@@ -851,14 +852,14 @@ export const BoardOcrModal: React.FC<BoardOcrModalProps> = ({
                         turn === 'b' ? 'glass-btn-primary' : ''
                       }`}
                     >
-                      Siyah
+                      {t('common.black')}
                     </button>
                   </div>
                 </div>
 
                 {/* Rok Hakları */}
                 <div className="space-y-1.5">
-                  <span className="text-[11px] font-medium text-slate-400">Rok Hakları</span>
+                  <span className="text-[11px] font-medium text-slate-400">{t('ocr.castling')}</span>
                   <div className="grid grid-cols-4 gap-1">
                     {(['K', 'Q', 'k', 'q'] as const).map((flag) => (
                       <button
@@ -883,7 +884,7 @@ export const BoardOcrModal: React.FC<BoardOcrModalProps> = ({
               {/* Editable FEN Input */}
               <div className="space-y-1">
                 <label className="block text-[11px] font-medium text-slate-400">
-                  FEN (Doğrudan düzenlenebilir)
+                  {t('ocr.fenEditable')}
                 </label>
                 <input
                   type="text"
@@ -902,7 +903,7 @@ export const BoardOcrModal: React.FC<BoardOcrModalProps> = ({
                   className="glass-btn glass-btn-primary flex-1 px-3.5 py-2.5 text-xs font-semibold"
                 >
                   <Flame className="h-4 w-4 text-amber-300" />
-                  Feda Botu&apos;nda Oyna
+                  {t('ocr.playInBot')}
                 </button>
                 <button
                   type="button"
@@ -911,7 +912,7 @@ export const BoardOcrModal: React.FC<BoardOcrModalProps> = ({
                   className="glass-btn glass-btn-emerald flex-1 px-3.5 py-2.5 text-xs font-semibold"
                 >
                   <BookOpen className="h-4 w-4" />
-                  Repertuvar / Analizde Aç
+                  {t('ocr.openInRep')}
                 </button>
                 <button
                   type="button"
@@ -921,12 +922,12 @@ export const BoardOcrModal: React.FC<BoardOcrModalProps> = ({
                   {copiedToast ? (
                     <>
                       <Check className="h-4 w-4 text-emerald-300" />
-                      Kopyalandı
+                      {t('common.copied')}
                     </>
                   ) : (
                     <>
                       <Copy className="h-4 w-4" />
-                      FEN Kopyala
+                      {t('common.copyFen')}
                     </>
                   )}
                 </button>

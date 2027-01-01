@@ -31,6 +31,7 @@ import {
 } from '../lib/chessTree';
 import { fetchChessComGames } from '../lib/chesscomApi';
 import { createInitialFsrsRecord } from '../lib/fsrsEngine';
+import { useI18n } from '../lib/i18n';
 import { fetchLichessGames } from '../lib/lichessApi';
 import {
   aggregateRecurringLeaks,
@@ -63,6 +64,7 @@ export const AccountAnalyzerView: React.FC<AccountAnalyzerViewProps> = ({
   engineStatus,
   onJumpToTrainer,
 }) => {
+  const { t } = useI18n();
   const [lichessUser, setLichessUser] = useState('');
   const [chesscomUser, setChesscomUser] = useState('');
   const [loading, setLoading] = useState(false);
@@ -161,7 +163,7 @@ export const AccountAnalyzerView: React.FC<AccountAnalyzerViewProps> = ({
           const lg = await fetchLichessGames(lichessUser.trim(), 60, setProgressMsg);
           fetched.push(...lg);
         } catch (err) {
-          errors.push(err instanceof Error ? err.message : 'Lichess hatası');
+          errors.push(err instanceof Error ? err.message : t('analyzer.errLichess'));
         }
       }
 
@@ -170,18 +172,18 @@ export const AccountAnalyzerView: React.FC<AccountAnalyzerViewProps> = ({
           const cg = await fetchChessComGames(chesscomUser.trim(), 2, 60, setProgressMsg);
           fetched.push(...cg);
         } catch (err) {
-          errors.push(err instanceof Error ? err.message : 'Chess.com hatası');
+          errors.push(err instanceof Error ? err.message : t('analyzer.errChesscom'));
         }
       }
 
       if (fetched.length === 0 && errors.length === 0) {
-        setErrorMsg('Lütfen en az bir geçerli Lichess veya Chess.com kullanıcı adı girin.');
+        setErrorMsg(t('analyzer.errNoUser'));
         setLoading(false);
         setProgressMsg(null);
         return;
       }
 
-      setProgressMsg('Oyunlar Trompowsky / Caro-Kann / Slav repertuvarlarıyla karşılaştırılıyor...');
+      setProgressMsg(t('analyzer.comparing'));
       const diffed = fetched.map((g) => ({
         ...g,
         deviation: detectFirstDeviation(g, repertoires, nodes),
@@ -201,7 +203,7 @@ export const AccountAnalyzerView: React.FC<AccountAnalyzerViewProps> = ({
       if (errors.length > 0) {
         setErrorMsg(errors.join(' • '));
       }
-      setProgressMsg(`${diffed.length} oyun analiz edildi ve yerel veritabanına kaydedildi.`);
+      setProgressMsg(t('analyzer.savedProgress', { count: diffed.length }));
     } finally {
       setLoading(false);
     }
@@ -252,7 +254,7 @@ export const AccountAnalyzerView: React.FC<AccountAnalyzerViewProps> = ({
       });
 
       setFixToast(
-        `${leak.expectedMovesSan.join(' / ')} hamlesi FSRS acil tekrar kuyruğuna eklendi!`,
+        t('analyzer.toastQueued', { moves: leak.expectedMovesSan.join(' / ') }),
       );
       return;
     }
@@ -271,14 +273,17 @@ export const AccountAnalyzerView: React.FC<AccountAnalyzerViewProps> = ({
       id: oppNodeId,
       repertoireId: rep.id,
       parentId: leak.parentNodeId,
-      chapter: `${leak.chapter} (Rakip ${formatMoveNumber(leak.ply, oppPlayed.san)})`,
+      chapter: t('analyzer.oppChapter', {
+        chapter: leak.chapter,
+        move: formatMoveNumber(leak.ply, oppPlayed.san),
+      }),
       fen: oppPlayed.fen,
       normalizedFen: normalizeFen(oppPlayed.fen),
       moveSan: oppPlayed.san,
       moveUci: oppPlayed.uci,
       ply: leak.ply,
       sideToMove: oppPlayed.sideToMove,
-      note: `Hesap analizinde ${leak.occurrences} oyunda karşılaşılan rakip hamlesi.`,
+      note: t('analyzer.oppNote', { count: leak.occurrences }),
       arrows: [{ orig: oppPlayed.uci.slice(0, 2), dest: oppPlayed.uci.slice(2, 4), brush: 'red' }],
       isMainline: false,
       createdAt: now,
@@ -307,7 +312,10 @@ export const AccountAnalyzerView: React.FC<AccountAnalyzerViewProps> = ({
           moveUci: replyPlayed.uci,
           ply: leak.ply + 1,
           sideToMove: replyPlayed.sideToMove,
-          note: `Stockfish önerilen yanıt (${formatEvalScore(suggestedEval)}). Rakibin ${oppPlayed.san} sapmasına karşı en keskin karşılık.`,
+          note: t('analyzer.sfReplyNote', {
+            eval: formatEvalScore(suggestedEval),
+            san: oppPlayed.san,
+          }),
           arrows: [
             { orig: replyPlayed.uci.slice(0, 2), dest: replyPlayed.uci.slice(2, 4), brush: 'green' },
           ],
@@ -330,8 +338,8 @@ export const AccountAnalyzerView: React.FC<AccountAnalyzerViewProps> = ({
 
     setFixToast(
       replyNode
-        ? `${oppPlayed.san} + Stockfish yanıtı (${replyNode.moveSan}) repertuvara ve FSRS kuyruğuna eklendi!`
-        : `${oppPlayed.san} repertuvara eklendi (Stockfish açılarak en iyi yanıt otomatik eklenebilir).`,
+        ? t('analyzer.toastAddedWithReply', { opp: oppPlayed.san, reply: replyNode.moveSan ?? '' })
+        : t('analyzer.toastAddedOpp', { opp: oppPlayed.san }),
     );
   };
 
@@ -405,37 +413,37 @@ export const AccountAnalyzerView: React.FC<AccountAnalyzerViewProps> = ({
           <div>
             <h2 className="text-base font-semibold text-white flex items-center gap-2">
               <Activity className="h-4 w-4 text-sky-300" />
-              Lichess & Chess.com Hesap Analizi
+              {t('analyzer.title')}
             </h2>
             <p className="text-xs text-slate-400">
-              Son oyunlarınızı çekip Trompowsky, Caro-Kann ve Slav repertuvarlarınızla ilk sapma hamlesine kadar karşılaştırır.
+              {t('analyzer.desc')}
             </p>
           </div>
           {analyzedGames.length > 0 && (
             <span className="glass-pill text-sky-200 border-sky-300/30">
-              Kayıtlı: {analyzedGames.length} oyun
+              {t('analyzer.savedGames', { count: analyzedGames.length })}
             </span>
           )}
         </div>
 
         <div className="grid gap-3 md:grid-cols-[1fr_1fr_auto]">
           <div className="space-y-1">
-            <label className="text-[11px] text-slate-400">Lichess Kullanıcı Adı</label>
+            <label className="text-[11px] text-slate-400">{t('analyzer.lichessUser')}</label>
             <input
               type="text"
               value={lichessUser}
               onChange={(e) => setLichessUser(e.target.value)}
-              placeholder="Örn: DrNykterstein"
+              placeholder={t('analyzer.placeholderLichess')}
               className="glass-input w-full px-3 py-2 text-xs"
             />
           </div>
           <div className="space-y-1">
-            <label className="text-[11px] text-slate-400">Chess.com Kullanıcı Adı</label>
+            <label className="text-[11px] text-slate-400">{t('analyzer.chesscomUser')}</label>
             <input
               type="text"
               value={chesscomUser}
               onChange={(e) => setChesscomUser(e.target.value)}
-              placeholder="Örn: Hikaru"
+              placeholder={t('analyzer.placeholderChesscom')}
               className="glass-input w-full px-3 py-2 text-xs"
             />
           </div>
@@ -447,7 +455,7 @@ export const AccountAnalyzerView: React.FC<AccountAnalyzerViewProps> = ({
               className="glass-btn glass-btn-primary px-4 py-2 text-xs h-[34px]"
             >
               {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Search className="h-3.5 w-3.5" />}
-              Analiz Et
+              {t('analyzer.analyze')}
             </button>
             <button
               type="button"
@@ -492,16 +500,16 @@ export const AccountAnalyzerView: React.FC<AccountAnalyzerViewProps> = ({
                 onClick={() => setSideFilter(f)}
                 className={`glass-btn px-3 py-1.5 text-xs ${sideFilter === f ? 'glass-btn-primary' : ''}`}
               >
-                {f === 'all' ? 'Tümü' : f === 'white' ? '♔ Beyaz' : '♚ Siyah'}
+                {f === 'all' ? t('common.all') : f === 'white' ? `♔ ${t('common.white')}` : `♚ ${t('common.black')}`}
               </button>
             ))}
           </div>
           <div className="flex items-center gap-2 text-xs">
-            <span className="glass-pill text-emerald-200 border-emerald-400/25">{totalWins} G</span>
-            <span className="glass-pill text-slate-200">{totalDraws} B</span>
-            <span className="glass-pill text-rose-200 border-rose-400/25">{totalLosses} M</span>
+            <span className="glass-pill text-emerald-200 border-emerald-400/25">{totalWins} {t('common.winShort')}</span>
+            <span className="glass-pill text-slate-200">{totalDraws} {t('common.drawShort')}</span>
+            <span className="glass-pill text-rose-200 border-rose-400/25">{totalLosses} {t('common.lossShort')}</span>
             <span className="glass-pill text-amber-200 border-amber-400/25">
-              {recurringLeaks.length} farklı sapma
+              {t('analyzer.differentLeaks', { count: recurringLeaks.length })}
             </span>
           </div>
         </div>
@@ -514,14 +522,16 @@ export const AccountAnalyzerView: React.FC<AccountAnalyzerViewProps> = ({
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-semibold text-white flex items-center gap-2">
                 <AlertTriangle className="h-4 w-4 text-amber-300" />
-                En Sık Repertuvar Kaçakları
+                {t('analyzer.topLeaks')}
               </h3>
-              <span className="text-[11px] text-slate-400">{recurringLeaks.length} pozisyon</span>
+              <span className="text-[11px] text-slate-400">
+                {t('analyzer.positionsCount', { count: recurringLeaks.length })}
+              </span>
             </div>
 
             {recurringLeaks.length === 0 ? (
               <div className="py-8 text-center text-xs text-slate-400">
-                Analiz edilen oyunlarda mevcut repertuvar hatlarınızdan sapma tespit edilmedi.
+                {t('analyzer.noLeaks')}
               </div>
             ) : (
               <div className="space-y-2 max-h-[520px] overflow-y-auto pr-1">
@@ -549,10 +559,15 @@ export const AccountAnalyzerView: React.FC<AccountAnalyzerViewProps> = ({
                               : 'bg-amber-500/20 text-amber-200 border border-amber-400/35'
                           }`}
                         >
-                          {leak.deviator === 'user' ? 'Hazırlık Hatası (Sen)' : 'Rakip Yeniliği'}
+                          {leak.deviator === 'user' ? t('analyzer.userLeak') : t('analyzer.oppLeak')}
                         </span>
                         <span className="text-[11px] text-slate-300 font-medium">
-                          {leak.occurrences} oyun ({leak.wins}G/{leak.draws}B/{leak.losses}M)
+                          {t('analyzer.gamesBreakdown', {
+                            total: leak.occurrences,
+                            w: leak.wins,
+                            d: leak.draws,
+                            l: leak.losses,
+                          })}
                         </span>
                       </div>
 
@@ -562,7 +577,7 @@ export const AccountAnalyzerView: React.FC<AccountAnalyzerViewProps> = ({
                         </span>
                         {leak.expectedMovesSan.length > 0 && (
                           <span className="shrink-0 font-mono text-[11px] text-emerald-300">
-                            Hazırlık: {leak.expectedMovesSan.join(', ')}
+                            {t('analyzer.prepLabel', { moves: leak.expectedMovesSan.join(', ') })}
                           </span>
                         )}
                       </div>
@@ -581,10 +596,16 @@ export const AccountAnalyzerView: React.FC<AccountAnalyzerViewProps> = ({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <h3 className="text-sm font-semibold text-white">
-                      {selectedLeak.repertoireName} — İlk Sapma ({formatMoveNumber(selectedLeak.ply, selectedLeak.playedSan)})
+                      {t('analyzer.firstDeviation', {
+                        rep: selectedLeak.repertoireName,
+                        move: formatMoveNumber(selectedLeak.ply, selectedLeak.playedSan),
+                      })}
                     </h3>
                     <p className="text-xs text-slate-400">
-                      Kırmızı ok: oynanan ({selectedLeak.playedSan}) • Yeşil ok: repertuvar ({selectedLeak.expectedMovesSan.join(', ') || 'yeni dal'})
+                      {t('analyzer.arrowLegend', {
+                        played: selectedLeak.playedSan,
+                        expected: selectedLeak.expectedMovesSan.join(', ') || t('analyzer.newBranch'),
+                      })}
                     </p>
                   </div>
                   <a
@@ -593,7 +614,7 @@ export const AccountAnalyzerView: React.FC<AccountAnalyzerViewProps> = ({
                     rel="noreferrer"
                     className="glass-btn px-2.5 py-1.5 text-[11px]"
                   >
-                    Örnek Oyun
+                    {t('analyzer.sampleGame')}
                     <ExternalLink className="h-3 w-3" />
                   </a>
                 </div>
@@ -615,7 +636,7 @@ export const AccountAnalyzerView: React.FC<AccountAnalyzerViewProps> = ({
 
                 {selectedLeak.note && (
                   <div className="rounded-xl bg-white/[0.05] border border-white/10 p-3 text-xs text-slate-300 leading-relaxed">
-                    <strong className="text-sky-200">Repertuvar Notu: </strong>
+                    <strong className="text-sky-200">{t('analyzer.repNote')} </strong>
                     {selectedLeak.note}
                   </div>
                 )}
@@ -625,15 +646,15 @@ export const AccountAnalyzerView: React.FC<AccountAnalyzerViewProps> = ({
                     <div className="flex items-center gap-2 text-sky-100">
                       <Cpu className="h-4 w-4 text-sky-300" />
                       {suggestingEngine ? (
-                        <span>Stockfish en iyi karşılığı hesaplıyor...</span>
+                        <span>{t('analyzer.sfComputing')}</span>
                       ) : leakBoardState.bestReplySan ? (
                         <span>
-                          Stockfish önerisi:{' '}
+                          {t('analyzer.sfSuggests')}{' '}
                           <strong className="font-mono text-white">{leakBoardState.bestReplySan}</strong>{' '}
                           ({formatEvalScore(suggestedEval)})
                         </span>
                       ) : (
-                        <span>Rakip yeniliğine en iyi yanıt için motoru çalıştırabilirsiniz.</span>
+                        <span>{t('analyzer.sfPrompt')}</span>
                       )}
                     </div>
                     {!stockfishEnabled && (
@@ -644,7 +665,7 @@ export const AccountAnalyzerView: React.FC<AccountAnalyzerViewProps> = ({
                         className="glass-btn px-2.5 py-1 text-[11px]"
                       >
                         <RefreshCw className={`h-3 w-3 ${suggestingEngine ? 'animate-spin' : ''}`} />
-                        Motor Önerisi Al
+                        {t('analyzer.getEngineReply')}
                       </button>
                     )}
                   </div>
@@ -657,7 +678,7 @@ export const AccountAnalyzerView: React.FC<AccountAnalyzerViewProps> = ({
                     className="glass-btn glass-btn-emerald flex-1 py-2.5 text-xs"
                   >
                     <PlusCircle className="h-4 w-4" />
-                    Düzeltmeyi Repertuvara &amp; FSRS Kuyruğuna Ekle
+                    {t('analyzer.addFixBtn')}
                   </button>
                   <button
                     type="button"
@@ -665,7 +686,7 @@ export const AccountAnalyzerView: React.FC<AccountAnalyzerViewProps> = ({
                     className="glass-btn glass-btn-primary px-4 py-2.5 text-xs"
                   >
                     <Sparkles className="h-3.5 w-3.5" />
-                    Hemen Çalış
+                    {t('analyzer.trainNow')}
                   </button>
                 </div>
 
@@ -677,7 +698,7 @@ export const AccountAnalyzerView: React.FC<AccountAnalyzerViewProps> = ({
               </div>
             ) : (
               <div className="glass-panel p-8 text-center text-xs text-slate-400">
-                Önizlemek için soldan bir sapma seçin.
+                {t('analyzer.selectLeakPrompt')}
               </div>
             )}
           </div>
@@ -687,17 +708,17 @@ export const AccountAnalyzerView: React.FC<AccountAnalyzerViewProps> = ({
       {/* Opening-by-Opening W/D/L Table */}
       {openingStats.length > 0 && (
         <div className="glass-panel p-5 space-y-3">
-          <h3 className="text-sm font-semibold text-white">Açılış Bazlı Performans (G / B / M)</h3>
+          <h3 className="text-sm font-semibold text-white">{t('analyzer.openingTableTitle')}</h3>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
                 <tr className="border-b border-white/10 text-[11px] uppercase text-slate-400">
-                  <th className="py-2 pr-3">Açılış</th>
-                  <th className="py-2 px-2">Renk</th>
-                  <th className="py-2 px-2 text-right">Oyun</th>
-                  <th className="py-2 px-3 w-44">Dağılım</th>
-                  <th className="py-2 px-2 text-right">Skor</th>
-                  <th className="py-2 pl-2 text-right">Sapma</th>
+                  <th className="py-2 pr-3">{t('analyzer.colOpening')}</th>
+                  <th className="py-2 px-2">{t('analyzer.colColor')}</th>
+                  <th className="py-2 px-2 text-right">{t('analyzer.colGames')}</th>
+                  <th className="py-2 px-3 w-44">{t('analyzer.colDist')}</th>
+                  <th className="py-2 px-2 text-right">{t('analyzer.colScore')}</th>
+                  <th className="py-2 pl-2 text-right">{t('analyzer.colLeaks')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-white/[0.06]">
@@ -712,7 +733,7 @@ export const AccountAnalyzerView: React.FC<AccountAnalyzerViewProps> = ({
                         {row.openingName}
                       </td>
                       <td className="py-2.5 px-2 text-slate-300">
-                        {row.side === 'white' ? '♔ Beyaz' : '♚ Siyah'}
+                        {row.side === 'white' ? `♔ ${t('common.white')}` : `♚ ${t('common.black')}`}
                       </td>
                       <td className="py-2.5 px-2 text-right tabular-nums text-slate-200">{row.total}</td>
                       <td className="py-2.5 px-3">
@@ -722,13 +743,13 @@ export const AccountAnalyzerView: React.FC<AccountAnalyzerViewProps> = ({
                           <div className="bg-rose-400" style={{ width: `${lPct}%` }} />
                         </div>
                         <div className="mt-0.5 flex justify-between text-[10px] text-slate-400 tabular-nums">
-                          <span>{row.wins}G</span>
-                          <span>{row.draws}B</span>
-                          <span>{row.losses}M</span>
+                          <span>{row.wins}{t('common.winShort')}</span>
+                          <span>{row.draws}{t('common.drawShort')}</span>
+                          <span>{row.losses}{t('common.lossShort')}</span>
                         </div>
                       </td>
                       <td className="py-2.5 px-2 text-right font-semibold text-white tabular-nums">
-                        %{row.winRate}
+                        {row.winRate}%
                       </td>
                       <td className="py-2.5 pl-2 text-right tabular-nums">
                         {row.leakCount > 0 ? (

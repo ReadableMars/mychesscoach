@@ -9,6 +9,7 @@ import {
   type ExplorerMove,
   type ExplorerResponse,
 } from '../lib/explorerApi';
+import { useI18n } from '../lib/i18n';
 
 interface ExplorerPanelProps {
   fen: string;
@@ -46,6 +47,7 @@ export const ExplorerPanel: React.FC<ExplorerPanelProps> = ({
   onPreviewMove,
   onAddMoveToRepertoire,
 }) => {
+  const { t } = useI18n();
   const [remoteData, setRemoteData] = useState<ExplorerResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [errorInfo, setErrorInfo] = useState<{ message: string; isAuth: boolean } | null>(null);
@@ -66,7 +68,7 @@ export const ExplorerPanel: React.FC<ExplorerPanelProps> = ({
           const isAuth = err instanceof ExplorerApiError && err.status === 401;
           setRemoteData(null);
           setErrorInfo({
-            message: err instanceof Error ? err.message : 'Lichess Explorer erişilemedi',
+            message: err instanceof Error ? err.message : t('explorer.unavailable'),
             isAuth,
           });
           setLoading(false);
@@ -91,11 +93,11 @@ export const ExplorerPanel: React.FC<ExplorerPanelProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <Compass className="h-4 w-4 text-sky-300" />
-          <h3 className="text-sm font-semibold text-white">Açılış Gezgini</h3>
+          <h3 className="text-sm font-semibold text-white">{t('explorer.title')}</h3>
           {displayData?.source === 'local' && (
             <span className="glass-pill text-[11px] text-emerald-200 border-emerald-400/30">
               <Database className="h-3 w-3" />
-              Yerel Oyunların
+              {t('explorer.localGames')}
             </span>
           )}
         </div>
@@ -112,7 +114,7 @@ export const ExplorerPanel: React.FC<ExplorerPanelProps> = ({
                   : 'bg-white/[0.04] text-slate-400 hover:bg-white/[0.09] hover:text-slate-200 border border-transparent'
               }`}
             >
-              {b.label}
+              {b.id === 'masters' ? t('explorer.masters') : b.label}
             </button>
           ))}
         </div>
@@ -129,8 +131,8 @@ export const ExplorerPanel: React.FC<ExplorerPanelProps> = ({
               )}
               <span>
                 {errorInfo.isAuth
-                  ? 'Lichess Explorer artık ücretsiz kişisel API Token istiyor (HTTP 401). Token ekleyene kadar aşağıda kendi kayıtlı oyunlarınızdan yerel istatistik gösteriliyor.'
-                  : `Lichess Explorer çevrimdışı (${errorInfo.message}). Yerel oyun istatistiklerinize geçildi.`}
+                  ? t('explorer.authNotice')
+                  : t('explorer.offlineNotice', { message: errorInfo.message })}
               </span>
             </div>
             <button
@@ -139,7 +141,7 @@ export const ExplorerPanel: React.FC<ExplorerPanelProps> = ({
               className="glass-btn shrink-0 px-3 py-1.5 text-xs text-amber-100 border-amber-300/40"
             >
               <KeyRound className="h-3.5 w-3.5" />
-              Token Ekle
+              {t('explorer.addToken')}
             </button>
           </div>
         </div>
@@ -152,7 +154,7 @@ export const ExplorerPanel: React.FC<ExplorerPanelProps> = ({
             {displayData.openingName}
           </span>
           <span className="shrink-0 font-medium text-slate-300">
-            {formatCompactCount(displayData.totalGames)} oyun
+            {t('explorer.gamesCount', { count: formatCompactCount(displayData.totalGames) })}
           </span>
         </div>
       )}
@@ -160,7 +162,7 @@ export const ExplorerPanel: React.FC<ExplorerPanelProps> = ({
       {loading && (
         <div className="flex items-center justify-center gap-2 py-5 text-xs text-slate-400">
           <Loader2 className="h-4 w-4 animate-spin text-sky-300" />
-          Gezgin verileri yükleniyor...
+          {t('explorer.loading')}
         </div>
       )}
 
@@ -168,9 +170,9 @@ export const ExplorerPanel: React.FC<ExplorerPanelProps> = ({
         <p className="py-4 text-center text-xs text-slate-400 leading-relaxed">
           {displayData.source === 'local'
             ? analyzedGames.length === 0
-              ? 'Yerel veritabanında henüz analiz edilmiş oyun yok. Hesap Analizi sekmesinden oyunlarınızı çekebilir veya Ayarlar’dan Lichess Token ekleyebilirsiniz.'
-              : 'Kayıtlı oyunlarınızda bu konumdan oynanmış hamle bulunamadı.'
-            : 'Bu konum için seçili Elo bandında kayıtlı oyun bulunamadı.'}
+              ? t('explorer.emptyLocalNoGames')
+              : t('explorer.emptyLocalNoMoves')
+            : t('explorer.emptyRemote')}
         </p>
       )}
 
@@ -187,13 +189,13 @@ export const ExplorerPanel: React.FC<ExplorerPanelProps> = ({
                   type="button"
                   onClick={() => onPreviewMove(m.uci)}
                   className="w-14 text-left font-mono text-sm font-semibold text-white hover:text-sky-300 cursor-pointer"
-                  title="Tahtada oyna"
+                  title={t('explorer.playOnBoard')}
                 >
                   {m.san}
                 </button>
 
                 <span className="w-12 text-right text-xs text-slate-300 tabular-nums">
-                  %{m.frequencyPct.toFixed(0)}
+                  {m.frequencyPct.toFixed(0)}%
                 </span>
 
                 <div className="flex-1 space-y-1">
@@ -201,23 +203,23 @@ export const ExplorerPanel: React.FC<ExplorerPanelProps> = ({
                     <div
                       className="bg-slate-100"
                       style={{ width: `${m.whitePct}%` }}
-                      title={`Beyaz: %${m.whitePct.toFixed(0)}`}
+                      title={`${t('common.white')}: ${m.whitePct.toFixed(0)}%`}
                     />
                     <div
                       className="bg-slate-500"
                       style={{ width: `${m.drawPct}%` }}
-                      title={`Berabere: %${m.drawPct.toFixed(0)}`}
+                      title={`=: ${m.drawPct.toFixed(0)}%`}
                     />
                     <div
                       className="bg-slate-900"
                       style={{ width: `${m.blackPct}%` }}
-                      title={`Siyah: %${m.blackPct.toFixed(0)}`}
+                      title={`${t('common.black')}: ${m.blackPct.toFixed(0)}%`}
                     />
                   </div>
                   <div className="flex justify-between text-[11px] text-slate-400 tabular-nums">
-                    <span>B %{m.whitePct.toFixed(0)}</span>
-                    <span>= %{m.drawPct.toFixed(0)}</span>
-                    <span>S %{m.blackPct.toFixed(0)}</span>
+                    <span>{t('common.whiteShort')} {m.whitePct.toFixed(0)}%</span>
+                    <span>= {m.drawPct.toFixed(0)}%</span>
+                    <span>{t('common.blackShort')} {m.blackPct.toFixed(0)}%</span>
                   </div>
                 </div>
 
@@ -230,15 +232,15 @@ export const ExplorerPanel: React.FC<ExplorerPanelProps> = ({
                       ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-400/30 cursor-default'
                       : 'bg-sky-400/15 text-sky-200 hover:bg-sky-400/30 border border-sky-300/30'
                   }`}
-                  title={inRep ? 'Zaten repertuvarda' : 'Repertuvara ekle'}
+                  title={inRep ? t('explorer.inRepTitle') : t('explorer.addTitle')}
                 >
                   {inRep ? (
                     <span className="flex items-center gap-1">
-                      <Check className="h-3.5 w-3.5" /> Var
+                      <Check className="h-3.5 w-3.5" /> {t('explorer.inRep')}
                     </span>
                   ) : (
                     <span className="flex items-center gap-1">
-                      <Plus className="h-3.5 w-3.5" /> Ekle
+                      <Plus className="h-3.5 w-3.5" /> {t('explorer.add')}
                     </span>
                   )}
                 </button>

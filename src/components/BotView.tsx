@@ -43,6 +43,7 @@ import {
   type LockInStateBySide,
 } from '../lib/sacrificeBot';
 import { soundEngine } from '../lib/sound';
+import { useI18n, type TranslationKey } from '../lib/i18n';
 import {
   stockfishEngine,
   type EngineEval,
@@ -166,41 +167,41 @@ function buildPgnFromHistory(
 
 const REVIEW_TAG_META: Record<
   ReviewTag,
-  { symbol: string; label: string; pill: string; brush: string }
+  { symbol: string; labelKey: TranslationKey; pill: string; brush: string }
 > = {
   brilliant: {
     symbol: '!!',
-    label: '!! Parlak',
+    labelKey: 'bot.tagBrilliant',
     pill: 'bg-cyan-400/20 text-cyan-200 border-cyan-300/45',
     brush: 'cyan',
   },
   trap: {
     symbol: '?!',
-    label: '?! Tuzak',
+    labelKey: 'bot.tagTrap',
     pill: 'bg-amber-400/20 text-amber-200 border-amber-300/45',
     brush: 'amber',
   },
   good: {
     symbol: '!',
-    label: '! İyi',
+    labelKey: 'bot.tagGood',
     pill: 'bg-emerald-400/20 text-emerald-200 border-emerald-300/40',
     brush: 'green',
   },
   normal: {
     symbol: '✓',
-    label: 'Normal',
+    labelKey: 'bot.tagNormal',
     pill: 'bg-white/[0.06] text-slate-300 border-white/10',
     brush: 'blue',
   },
   mistake: {
     symbol: '?',
-    label: '? Hata',
+    labelKey: 'bot.tagMistake',
     pill: 'bg-orange-400/20 text-orange-200 border-orange-400/45',
     brush: 'amber',
   },
   blunder: {
     symbol: '??',
-    label: '?? Büyük Hata',
+    labelKey: 'bot.tagBlunder',
     pill: 'bg-rose-500/25 text-rose-200 border-rose-400/50',
     brush: 'red',
   },
@@ -237,6 +238,7 @@ export const BotView: React.FC<BotViewProps> = ({
   onOpenOcr,
   onSendToRepertoire,
 }) => {
+  const { t } = useI18n();
   const [viewTab, setViewTab] = useState<ViewTab>('play');
   const [showPlayArrow, setShowPlayArrow] = useState<boolean>(false);
   const [analysisBotSide, setAnalysisBotSide] = useState<AnalysisBotSide>('white');
@@ -315,22 +317,25 @@ export const BotView: React.FC<BotViewProps> = ({
 
   const calibration = useMemo(() => calibrateBotElo(elo), [elo]);
 
-  const inspectGameOver = useCallback((targetFen: string): string | null => {
-    try {
-      const c = new Chess(targetFen);
-      if (c.isCheckmate()) {
-        const winner = c.turn() === 'w' ? 'Siyah' : 'Beyaz';
-        return `Şah Mat! ${winner} kazandı.`;
+  const inspectGameOver = useCallback(
+    (targetFen: string): string | null => {
+      try {
+        const c = new Chess(targetFen);
+        if (c.isCheckmate()) {
+          const winner = c.turn() === 'w' ? t('common.black') : t('common.white');
+          return t('bot.checkmate', { winner });
+        }
+        if (c.isStalemate()) return t('bot.stalemate');
+        if (c.isThreefoldRepetition()) return t('bot.threefold');
+        if (c.isInsufficientMaterial()) return t('bot.insufficient');
+        if (c.isDraw()) return t('bot.draw');
+        return null;
+      } catch {
+        return null;
       }
-      if (c.isStalemate()) return 'Pat — Berabere.';
-      if (c.isThreefoldRepetition()) return 'Konum tekrarı — Berabere.';
-      if (c.isInsufficientMaterial()) return 'Yetersiz materyal — Berabere.';
-      if (c.isDraw()) return 'Berabere.';
-      return null;
-    } catch {
-      return null;
-    }
-  }, []);
+    },
+    [t],
+  );
 
   const currentTurnSide: Side = useMemo(() => {
     try {
@@ -1046,16 +1051,24 @@ export const BotView: React.FC<BotViewProps> = ({
   const statusLineText = useMemo(() => {
     if (currentGameOverText) return currentGameOverText;
     if (viewTab === 'analysis') {
-      if (analysisLoading) return 'Feda Stockfish hesaplıyor...';
-      const turnLabel = currentTurnSide === 'white' ? 'Beyaz' : 'Siyah';
-      if (!allowLockInForAnalysisTurn) return `Sıra: ${turnLabel} • Lock-In pasif`;
-      return `Sıra: ${turnLabel} • ${activeLockMode === 'LOCK_IN' ? 'LOCK-IN aktif' : `${elo} Elo Showman`}`;
+      if (analysisLoading) return t('bot.statusCalculating');
+      const turnLabel = currentTurnSide === 'white' ? t('common.white') : t('common.black');
+      if (!allowLockInForAnalysisTurn) return t('bot.statusLockOff', { turn: turnLabel });
+      return t('bot.statusTurnMode', {
+        turn: turnLabel,
+        mode:
+          activeLockMode === 'LOCK_IN'
+            ? t('bot.statusLockActive')
+            : t('bot.statusShowman', { elo }),
+      });
     }
-    if (thinking) return 'Bot düşünüyor...';
-    if (!isAtLatest) return `Geçmiş ply (${plyIndex}/${moveHistory.length})`;
+    if (thinking) return t('bot.statusThinking');
+    if (!isAtLatest) return t('bot.statusHistory', { ply: plyIndex, total: moveHistory.length });
     return currentTurnSide === userSide
-      ? `Sıra sende (${userSide === 'white' ? 'Beyaz' : 'Siyah'})`
-      : 'Bot hamlesi...';
+      ? t('bot.statusYourTurn', {
+          side: userSide === 'white' ? t('common.white') : t('common.black'),
+        })
+      : t('bot.statusBotTurn');
   }, [
     activeLockMode,
     allowLockInForAnalysisTurn,
@@ -1066,6 +1079,7 @@ export const BotView: React.FC<BotViewProps> = ({
     isAtLatest,
     moveHistory.length,
     plyIndex,
+    t,
     thinking,
     userSide,
     viewTab,
@@ -1088,7 +1102,7 @@ export const BotView: React.FC<BotViewProps> = ({
               }`}
             >
               <Swords className="h-3.5 w-3.5 shrink-0" />
-              Botla Oyna
+              {t('bot.playTab')}
             </button>
             <button
               type="button"
@@ -1100,7 +1114,7 @@ export const BotView: React.FC<BotViewProps> = ({
               }`}
             >
               <Microscope className="h-3.5 w-3.5 shrink-0" />
-              Feda Analiz
+              {t('bot.analysisTab')}
             </button>
           </div>
 
@@ -1108,7 +1122,7 @@ export const BotView: React.FC<BotViewProps> = ({
           {viewTab === 'play' ? (
             <div
               className="flex items-center rounded-xl bg-black/30 p-0.5 border border-white/10"
-              title="Senin rengin"
+              title={t('bot.yourColor')}
             >
               <button
                 type="button"
@@ -1119,7 +1133,7 @@ export const BotView: React.FC<BotViewProps> = ({
                     : 'text-slate-400 hover:text-slate-200'
                 }`}
               >
-                ♔ Beyaz
+                ♔ {t('common.white')}
               </button>
               <button
                 type="button"
@@ -1130,20 +1144,20 @@ export const BotView: React.FC<BotViewProps> = ({
                     : 'text-slate-400 hover:text-slate-200'
                 }`}
               >
-                ♚ Siyah
+                ♚ {t('common.black')}
               </button>
             </div>
           ) : (
             <div
               className="flex items-center rounded-xl bg-black/30 p-0.5 border border-white/10"
-              title="Bot Tarafı (Lock-In yalnızca seçili taraf için tetiklenir)"
+              title={t('bot.botSideTitle')}
             >
-              <span className="px-2 text-[11px] text-slate-400 hidden sm:inline">Bot:</span>
+              <span className="px-2 text-[11px] text-slate-400 hidden sm:inline">{t('bot.botLabel')}</span>
               {(
                 [
-                  { id: 'white', label: 'Beyaz' },
-                  { id: 'black', label: 'Siyah' },
-                  { id: 'both', label: 'İkisi' },
+                  { id: 'white', label: t('common.white') },
+                  { id: 'black', label: t('common.black') },
+                  { id: 'both', label: t('common.both') },
                 ] as const
               ).map((opt) => (
                 <button
@@ -1166,7 +1180,7 @@ export const BotView: React.FC<BotViewProps> = ({
           )}
         </div>
 
-        {/* Right Quick Actions: [Maç Özeti] + [PGN] + [Repertuvara Aktar] + [OCR] + [Yeni Maç] */}
+        {/* Right Quick Actions */}
         <div className="flex flex-wrap items-center gap-1.5">
           {moveHistory.length >= 2 && (
             <button
@@ -1183,14 +1197,14 @@ export const BotView: React.FC<BotViewProps> = ({
                   ? 'bg-violet-500/25 text-violet-100 border-violet-300/45'
                   : 'text-violet-200 border-violet-400/30'
               }`}
-              title="Maçı yerel Stockfish ile incele (!! / ?! / ! / ? / ??)"
+              title={t('bot.gameReviewTitle')}
             >
               {reviewRunning ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
               ) : (
                 <ClipboardCheck className="h-3.5 w-3.5" />
               )}
-              <span>Maç Özeti</span>
+              <span>{t('bot.gameReview')}</span>
             </button>
           )}
           {moveHistory.length > 0 && (
@@ -1198,30 +1212,30 @@ export const BotView: React.FC<BotViewProps> = ({
               type="button"
               onClick={() => void handleCopyPgn()}
               className="glass-btn px-2.5 py-1.5 text-xs text-slate-200"
-              title="Oynanan maçın PGN kaydını panoya kopyala"
+              title={t('bot.copyPgnTitle')}
             >
               {pgnCopied ? (
                 <Check className="h-3.5 w-3.5 text-emerald-300" />
               ) : (
                 <Copy className="h-3.5 w-3.5" />
               )}
-              <span className="hidden md:inline">{pgnCopied ? 'Kopyalandı' : 'PGN'}</span>
+              <span className="hidden md:inline">{pgnCopied ? t('common.copied') : 'PGN'}</span>
             </button>
           )}
           <button
             type="button"
             onClick={() => onSendToRepertoire(currentFen)}
             className="glass-btn px-2.5 py-1.5 text-xs text-sky-200 border-sky-400/30"
-            title="Mevcut pozisyonu Repertuvar serbest analizine aktar"
+            title={t('bot.sendToRepTitle')}
           >
             <BookOpen className="h-3.5 w-3.5" />
-            <span className="hidden xl:inline">Repertuvara Aktar</span>
+            <span className="hidden xl:inline">{t('bot.sendToRep')}</span>
           </button>
           <button
             type="button"
             onClick={onOpenOcr}
             className="glass-btn px-2.5 py-1.5 text-xs text-emerald-200 border-emerald-400/30"
-            title="Fotoğraftan tahta tara (Ctrl+V)"
+            title={t('bot.ocrTitle')}
           >
             <Camera className="h-3.5 w-3.5" />
             <span>OCR</span>
@@ -1230,10 +1244,10 @@ export const BotView: React.FC<BotViewProps> = ({
             type="button"
             onClick={() => startNewGame(START_FEN, userSide)}
             className="glass-btn glass-btn-primary px-2.5 py-1.5 text-xs"
-            title="Yeni maç başlat"
+            title={t('bot.newGameTitle')}
           >
             <RotateCcw className="h-3.5 w-3.5" />
-            <span>Yeni Maç</span>
+            <span>{t('bot.newGame')}</span>
           </button>
         </div>
       </div>
@@ -1268,14 +1282,14 @@ export const BotView: React.FC<BotViewProps> = ({
                       ? 'text-cyan-200 border-cyan-400/45 bg-cyan-500/15'
                       : 'text-slate-300'
                   }`}
-                  title="Canlı Feda okunu göster/gizle"
+                  title={t('bot.sacArrowTitle')}
                 >
                   <Eye className="h-3 w-3" />
-                  Feda Oku
+                  {t('bot.sacArrow')}
                 </button>
               ) : startFen !== START_FEN ? (
                 <span className="rounded-md bg-emerald-400/15 px-2 py-0.5 text-[10px] text-emerald-200 border border-emerald-400/30">
-                  Özel FEN
+                  {t('bot.customFen')}
                 </span>
               ) : null
             }
@@ -1321,7 +1335,7 @@ export const BotView: React.FC<BotViewProps> = ({
                     badgeMeta ? badgeMeta.dot : 'bg-slate-500'
                   }`}
                 />
-                <span className="text-[11px] font-medium text-slate-300 truncate">Feda Önerisi</span>
+                <span className="text-[11px] font-medium text-slate-300 truncate">{t('bot.sacSuggestion')}</span>
                 {badgeMeta && (
                   <span
                     className={`shrink-0 rounded border px-1 py-0.5 text-[10px] font-bold leading-none ${badgeMeta.pill}`}
@@ -1353,7 +1367,7 @@ export const BotView: React.FC<BotViewProps> = ({
                       })
                     }
                     className="glass-btn h-6 w-6 p-0 text-cyan-200 border-cyan-300/35"
-                    title={`Oyna: ${displayDecision.san}`}
+                    title={t('bot.playMove', { san: displayDecision.san })}
                   >
                     <Play className="h-3 w-3" />
                   </button>
@@ -1398,7 +1412,7 @@ export const BotView: React.FC<BotViewProps> = ({
                       })
                     }
                     className="glass-btn h-6 w-6 p-0 text-emerald-200 border-emerald-300/30"
-                    title={`Oyna: ${displayDecision.objectiveBest.san}`}
+                    title={t('bot.playMove', { san: displayDecision.objectiveBest.san })}
                   >
                     <Play className="h-3 w-3" />
                   </button>
@@ -1429,8 +1443,8 @@ export const BotView: React.FC<BotViewProps> = ({
                 step={BOT_ELO_STEP}
                 value={Math.round(elo / BOT_ELO_STEP) * BOT_ELO_STEP}
                 onChange={(e) => applyElo(Number(e.target.value))}
-                aria-label="Elo kaydırıcısı"
-                title={`Hedef Elo: ${elo} (${calibration.tierLabel})`}
+                aria-label={t('bot.eloSlider')}
+                title={t('bot.targetEloTip', { elo, tier: calibration.tierLabel })}
                 className="flex-1 min-w-0 accent-sky-400 cursor-pointer"
               />
               <input
@@ -1452,7 +1466,7 @@ export const BotView: React.FC<BotViewProps> = ({
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') commitEloInput();
                 }}
-                aria-label="Hedef Elo"
+                aria-label={t('bot.targetElo')}
                 className="glass-input w-16 px-1.5 py-1 text-center font-mono text-xs font-bold text-sky-200 shrink-0"
               />
             </div>
@@ -1463,7 +1477,7 @@ export const BotView: React.FC<BotViewProps> = ({
                 role="switch"
                 aria-checked={maxBrilliant}
                 onClick={() => setMaxBrilliant((v) => !v)}
-                title="Agresif Parlak Feda Avı (!!) + Gerilim & Eval Dengeleme"
+                title={t('bot.maxBrilliantTitle')}
                 className={`flex-1 flex items-center justify-center gap-1 rounded-xl border px-2 py-1 text-[11px] font-semibold transition cursor-pointer ${
                   maxBrilliant
                     ? 'bg-cyan-500/20 text-cyan-100 border-cyan-400/45'
@@ -1471,14 +1485,14 @@ export const BotView: React.FC<BotViewProps> = ({
                 }`}
               >
                 <Sparkles className="h-3 w-3 shrink-0" />
-                <span>Maksimum !!</span>
+                <span>{t('bot.maxBrilliant')}</span>
               </button>
               <button
                 type="button"
                 role="switch"
                 aria-checked={autoRecovery}
                 onClick={handleToggleAutoRecovery}
-                title="Otomatik Kurtarma (Lock-In): -2.80 altında +1.00'a kadar tam güç (d11)"
+                title={t('bot.lockInTitle')}
                 className={`flex items-center gap-1 rounded-xl border px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer shrink-0 ${
                   autoRecovery
                     ? 'bg-rose-500/20 text-rose-200 border-rose-400/40'
@@ -1486,7 +1500,7 @@ export const BotView: React.FC<BotViewProps> = ({
                 }`}
               >
                 <ShieldAlert className="h-3 w-3" />
-                <span>Kilit</span>
+                <span>{t('bot.lockIn')}</span>
               </button>
             </div>
           </div>
@@ -1495,7 +1509,7 @@ export const BotView: React.FC<BotViewProps> = ({
           <div className="border-t border-white/10 pt-2.5 flex flex-col gap-2 min-h-0 flex-1">
             <div className="flex items-center justify-between gap-1.5">
               <span className="text-xs font-semibold text-slate-200">
-                Hamleler{' '}
+                {t('bot.moves')}{' '}
                 <span className="font-mono text-[11px] font-normal text-slate-400">
                   ({plyIndex}/{moveHistory.length})
                 </span>
@@ -1506,7 +1520,7 @@ export const BotView: React.FC<BotViewProps> = ({
                   onClick={goFirst}
                   disabled={plyIndex === 0}
                   className="glass-btn h-6 w-6 p-0"
-                  title="Başlangıç (Home)"
+                  title={t('board.firstMove')}
                 >
                   <ChevronsLeft className="h-3.5 w-3.5" />
                 </button>
@@ -1515,7 +1529,7 @@ export const BotView: React.FC<BotViewProps> = ({
                   onClick={goPrev}
                   disabled={plyIndex === 0}
                   className="glass-btn h-6 w-6 p-0"
-                  title="Önceki (←)"
+                  title={t('board.prevMove')}
                 >
                   <ChevronLeft className="h-3.5 w-3.5" />
                 </button>
@@ -1524,7 +1538,7 @@ export const BotView: React.FC<BotViewProps> = ({
                   onClick={goNext}
                   disabled={plyIndex >= fenHistory.length - 1}
                   className="glass-btn h-6 w-6 p-0"
-                  title="Sonraki (→)"
+                  title={t('board.nextMove')}
                 >
                   <ChevronRight className="h-3.5 w-3.5" />
                 </button>
@@ -1533,7 +1547,7 @@ export const BotView: React.FC<BotViewProps> = ({
                   onClick={goLast}
                   disabled={plyIndex >= fenHistory.length - 1}
                   className="glass-btn h-6 w-6 p-0"
-                  title="Son hamle (End)"
+                  title={t('board.lastMove')}
                 >
                   <ChevronsRight className="h-3.5 w-3.5" />
                 </button>
@@ -1542,7 +1556,7 @@ export const BotView: React.FC<BotViewProps> = ({
                   onClick={handleTakeback}
                   disabled={plyIndex === 0}
                   className="glass-btn h-6 w-6 p-0 text-amber-200"
-                  title="Hamleyi geri al"
+                  title={t('bot.takebackTitle')}
                 >
                   <Undo2 className="h-3 w-3" />
                 </button>
@@ -1552,7 +1566,7 @@ export const BotView: React.FC<BotViewProps> = ({
             <div className="max-h-[240px] min-h-[120px] overflow-y-auto pr-0.5">
               {moveHistory.length === 0 ? (
                 <p className="py-6 text-center text-xs text-slate-400">
-                  Tahtadan hamle yapın veya Ctrl+V ile konum yükleyin.
+                  {t('bot.emptyMoves')}
                 </p>
               ) : (
                 <div className="flex flex-wrap gap-1">
@@ -1609,7 +1623,7 @@ export const BotView: React.FC<BotViewProps> = ({
                     className="glass-btn glass-btn-primary flex-1 py-1.5 text-[11px]"
                   >
                     <ClipboardCheck className="h-3.5 w-3.5" />
-                    Maç Özeti / Analiz
+                    {t('bot.reviewSummaryBtn')}
                   </button>
                   <button
                     type="button"
@@ -1617,7 +1631,7 @@ export const BotView: React.FC<BotViewProps> = ({
                     className="glass-btn px-2.5 py-1.5 text-[11px]"
                   >
                     <Copy className="h-3 w-3" />
-                    {pgnCopied ? 'Kopyalandı' : 'PGN Kopyala'}
+                    {pgnCopied ? t('common.copied') : t('bot.copyPgn')}
                   </button>
                 </div>
               </div>
@@ -1632,9 +1646,9 @@ export const BotView: React.FC<BotViewProps> = ({
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2.5">
             <div className="flex items-center gap-2">
               <ClipboardCheck className="h-4 w-4 text-violet-300" />
-              <h3 className="text-sm font-semibold text-white">Maç Özeti / Yerel Stockfish Analizi</h3>
+              <h3 className="text-sm font-semibold text-white">{t('bot.reviewPanelTitle')}</h3>
               <span className="text-[11px] text-slate-400 hidden sm:inline">
-                • Yeşil ok: En iyi hamle • Renkli ok: Oynanan hamle
+                {t('bot.reviewLegend')}
               </span>
             </div>
             <div className="flex items-center gap-1.5">
@@ -1644,7 +1658,7 @@ export const BotView: React.FC<BotViewProps> = ({
                 className="glass-btn px-2.5 py-1 text-xs"
               >
                 {pgnCopied ? <Check className="h-3.5 w-3.5 text-emerald-300" /> : <Copy className="h-3.5 w-3.5" />}
-                {pgnCopied ? 'PGN Kopyalandı' : 'PGN Kopyala'}
+                {pgnCopied ? t('bot.pgnCopied') : t('bot.copyPgn')}
               </button>
               <button
                 type="button"
@@ -1652,7 +1666,7 @@ export const BotView: React.FC<BotViewProps> = ({
                 className="glass-btn px-2.5 py-1 text-xs text-sky-200 border-sky-400/30"
               >
                 <BookOpen className="h-3.5 w-3.5" />
-                Pozisyonu Repertuvara Aktar
+                {t('bot.sendPosToRep')}
               </button>
               <button
                 type="button"
@@ -1662,7 +1676,7 @@ export const BotView: React.FC<BotViewProps> = ({
                   setReviewOpen(false);
                 }}
                 className="glass-btn h-7 w-7 p-0"
-                title="Analizi kapat"
+                title={t('bot.closeReview')}
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -1674,7 +1688,7 @@ export const BotView: React.FC<BotViewProps> = ({
               <div className="flex items-center justify-between text-xs text-slate-300">
                 <span className="flex items-center gap-2">
                   <Loader2 className="h-3.5 w-3.5 animate-spin text-violet-300" />
-                  Yerel Stockfish tüm hamleleri inceliyor...
+                  {t('bot.reviewRunning')}
                 </span>
                 <span className="font-mono text-sky-300">
                   {reviewProgress.done} / {reviewProgress.total}
@@ -1700,12 +1714,12 @@ export const BotView: React.FC<BotViewProps> = ({
                 {(
                   [
                     {
-                      label: userSide === 'white' ? '♔ Beyaz (Sen)' : `♔ Beyaz (Bot ${elo})`,
+                      label: userSide === 'white' ? t('bot.whiteYou') : t('bot.whiteBot', { elo }),
                       acc: reviewReport.whiteAccuracy,
                       counts: reviewReport.whiteCounts,
                     },
                     {
-                      label: userSide === 'black' ? '♚ Siyah (Sen)' : `♚ Siyah (Bot ${elo})`,
+                      label: userSide === 'black' ? t('bot.blackYou') : t('bot.blackBot', { elo }),
                       acc: reviewReport.blackAccuracy,
                       counts: reviewReport.blackCounts,
                     },
@@ -1715,7 +1729,7 @@ export const BotView: React.FC<BotViewProps> = ({
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-semibold text-white">{sideStats.label}</span>
                       <span className="font-mono text-base font-bold text-sky-200 tabular-nums">
-                        %{sideStats.acc.toFixed(1)}
+                        {sideStats.acc.toFixed(1)}%
                       </span>
                     </div>
                     <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/[0.08]">
@@ -1726,19 +1740,19 @@ export const BotView: React.FC<BotViewProps> = ({
                     </div>
                     <div className="flex flex-wrap gap-1 text-[10px]">
                       <span className="rounded border px-1.5 py-0.5 bg-cyan-400/15 text-cyan-200 border-cyan-300/35">
-                        !! {sideStats.counts.brilliant} Parlak
+                        !! {sideStats.counts.brilliant} {t('bot.countBrilliant')}
                       </span>
                       <span className="rounded border px-1.5 py-0.5 bg-amber-400/15 text-amber-200 border-amber-300/35">
-                        ?! {sideStats.counts.trap} Tuzak
+                        ?! {sideStats.counts.trap} {t('bot.countTrap')}
                       </span>
                       <span className="rounded border px-1.5 py-0.5 bg-emerald-400/15 text-emerald-200 border-emerald-300/35">
-                        ! {sideStats.counts.good} İyi
+                        ! {sideStats.counts.good} {t('bot.countGood')}
                       </span>
                       <span className="rounded border px-1.5 py-0.5 bg-orange-400/15 text-orange-200 border-orange-300/35">
-                        ? {sideStats.counts.mistake} Hata
+                        ? {sideStats.counts.mistake} {t('bot.countMistake')}
                       </span>
                       <span className="rounded border px-1.5 py-0.5 bg-rose-500/20 text-rose-200 border-rose-400/40">
-                        ?? {sideStats.counts.blunder} Büyük Hata
+                        ?? {sideStats.counts.blunder} {t('bot.countBlunder')}
                       </span>
                     </div>
                   </div>
@@ -1752,7 +1766,7 @@ export const BotView: React.FC<BotViewProps> = ({
                     <span
                       className={`rounded border px-1.5 py-0.5 text-[11px] font-bold ${REVIEW_TAG_META[activeReviewedMove.tag].pill}`}
                     >
-                      {REVIEW_TAG_META[activeReviewedMove.tag].label}
+                      {t(REVIEW_TAG_META[activeReviewedMove.tag].labelKey)}
                     </span>
                     <span className="font-mono font-bold text-white">
                       {Math.ceil(activeReviewedMove.ply / 2)}.
@@ -1762,7 +1776,7 @@ export const BotView: React.FC<BotViewProps> = ({
                     {activeReviewedMove.bestSan &&
                       activeReviewedMove.bestUci !== activeReviewedMove.uci && (
                         <span className="text-slate-300">
-                          En iyi:{' '}
+                          {t('bot.bestMove')}{' '}
                           <strong className="font-mono text-emerald-300">
                             {activeReviewedMove.bestSan}
                           </strong>
@@ -1771,7 +1785,7 @@ export const BotView: React.FC<BotViewProps> = ({
                   </div>
                   <div className="flex items-center gap-2 font-mono text-[11px] text-slate-300">
                     <span>
-                      Değerlendirme:{' '}
+                      {t('bot.evaluation')}{' '}
                       <strong className="text-sky-200">
                         {formatScoreWhite(
                           activeReviewedMove.evalWhiteAfterCp,
@@ -1780,7 +1794,7 @@ export const BotView: React.FC<BotViewProps> = ({
                       </strong>
                     </span>
                     <span>
-                      Fark:{' '}
+                      {t('bot.diff')}{' '}
                       <strong className="text-amber-200">
                         {formatCpAsPawns(-activeReviewedMove.cpLoss)}
                       </strong>
@@ -1803,7 +1817,7 @@ export const BotView: React.FC<BotViewProps> = ({
                         className={`rounded-lg border px-2 py-1 font-mono text-[11px] transition cursor-pointer flex items-center gap-1 ${meta.pill} ${
                           selected ? 'ring-1 ring-white brightness-125 font-bold' : 'hover:brightness-125'
                         }`}
-                        title={`${meta.label}${rm.bestSan && rm.bestUci !== rm.uci ? ` • En iyi: ${rm.bestSan}` : ''} • Doğruluk: %${rm.accuracy.toFixed(0)}`}
+                        title={`${t(meta.labelKey)}${rm.bestSan && rm.bestUci !== rm.uci ? ` • ${t('bot.bestMove')} ${rm.bestSan}` : ''} • ${t('bot.accuracyTip', { acc: rm.accuracy.toFixed(0) })}`}
                       >
                         <span>
                           {Math.ceil(rm.ply / 2)}.{rm.mover === 'black' ? '..' : ''}

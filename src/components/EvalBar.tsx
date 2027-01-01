@@ -1,5 +1,6 @@
 import React from 'react';
 import { formatEvalScore, type EngineEval, type EngineStatus } from '../lib/stockfishWorker';
+import { useI18n } from '../lib/i18n';
 import type { Side } from '../db/database';
 
 interface EvalBarProps {
@@ -28,6 +29,7 @@ export const EvalBar: React.FC<EvalBarProps> = ({
   reason,
   enabled,
 }) => {
+  const { t } = useI18n();
   if (!enabled) return null;
 
   const whitePct = computeWhiteFillPct(evaluation);
@@ -35,7 +37,7 @@ export const EvalBar: React.FC<EvalBarProps> = ({
     status === 'loading'
       ? '...'
       : status === 'unavailable'
-        ? 'Hata'
+        ? t('eval.error')
         : formatEvalScore(evaluation);
 
   const whiteAdvantage =
@@ -47,10 +49,12 @@ export const EvalBar: React.FC<EvalBarProps> = ({
 
   const tooltip =
     status === 'unavailable'
-      ? `Stockfish Hatası: ${reason ?? 'Başlatılamadı'}`
+      ? t('eval.errorTip', { reason: reason ?? t('eval.notStarted') })
       : status === 'loading'
-        ? 'Stockfish başlatılıyor...'
-        : `Stockfish Derinlik ${evaluation?.depth ?? 0}: ${label}${evaluation?.bestMove ? ` • En iyi: ${evaluation.bestMove}` : ''}`;
+        ? t('eval.starting')
+        : `${t('eval.depthTip', { depth: evaluation?.depth ?? 0, label })}${
+            evaluation?.bestMove ? t('eval.bestMoveSuffix', { move: evaluation.bestMove }) : ''
+          }`;
 
   return (
     <div

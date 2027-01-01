@@ -14,6 +14,7 @@ import {
   RotateCw,
 } from 'lucide-react';
 import type { ArrowAnnotation, BrushColor, Side } from '../db/database';
+import { useI18n } from '../lib/i18n';
 import type { EngineEval, EngineStatus } from '../lib/stockfishWorker';
 import { EvalBar } from './EvalBar';
 
@@ -130,6 +131,7 @@ export const BoardPanel: React.FC<BoardPanelProps> = ({
   engineReason = null,
   footerExtra,
 }) => {
+  const { t } = useI18n();
   const shellRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const apiRef = useRef<Api | null>(null);
@@ -323,7 +325,7 @@ export const BoardPanel: React.FC<BoardPanelProps> = ({
               onClick={onFirst}
               disabled={!canFirst}
               className="glass-btn px-2.5 py-2 text-xs"
-              title="Başlangıç konumu (Home)"
+              title={t('board.firstMove')}
             >
               <ChevronsLeft className="h-4 w-4" />
             </button>
@@ -334,7 +336,7 @@ export const BoardPanel: React.FC<BoardPanelProps> = ({
               onClick={onPrev}
               disabled={!canPrev}
               className="glass-btn px-2.5 py-2 text-xs"
-              title="Önceki hamle (←)"
+              title={t('board.prevMove')}
             >
               <ChevronLeft className="h-4 w-4" />
             </button>
@@ -345,7 +347,7 @@ export const BoardPanel: React.FC<BoardPanelProps> = ({
               onClick={onNext}
               disabled={!canNext}
               className="glass-btn px-2.5 py-2 text-xs"
-              title="Sonraki hamle (→)"
+              title={t('board.nextMove')}
             >
               <ChevronRight className="h-4 w-4" />
             </button>
@@ -356,7 +358,7 @@ export const BoardPanel: React.FC<BoardPanelProps> = ({
               onClick={onLast}
               disabled={!canLast}
               className="glass-btn px-2.5 py-2 text-xs"
-              title="Son hamle (End)"
+              title={t('board.lastMove')}
             >
               <ChevronsRight className="h-4 w-4" />
             </button>
@@ -366,10 +368,10 @@ export const BoardPanel: React.FC<BoardPanelProps> = ({
               type="button"
               onClick={onFlip}
               className="glass-btn px-3 py-2 text-xs"
-              title="Tahtayı çevir (F)"
+              title={t('board.flipTitle')}
             >
               <RotateCw className="h-4 w-4" />
-              <span>Çevir</span>
+              <span>{t('board.flip')}</span>
             </button>
           )}
           {showHintButton && onHint && (
@@ -377,10 +379,10 @@ export const BoardPanel: React.FC<BoardPanelProps> = ({
               type="button"
               onClick={onHint}
               className="glass-btn px-3.5 py-2 text-xs text-amber-200 border-amber-300/30"
-              title="İpucu göster (H)"
+              title={t('board.hintTitle')}
             >
               <Lightbulb className="h-4 w-4" />
-              İpucu
+              {t('board.hint')}
             </button>
           )}
         </div>

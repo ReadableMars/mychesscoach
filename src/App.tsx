@@ -16,6 +16,7 @@ import {
 import { fileToDataUrl } from './lib/boardOcr';
 import { clearExplorerCache, type ExplorerBracket } from './lib/explorerApi';
 import { isCardDue } from './lib/fsrsEngine';
+import { useI18n } from './lib/i18n';
 import { soundEngine } from './lib/sound';
 import { stockfishEngine, type EngineStatus } from './lib/stockfishWorker';
 import { AccountAnalyzerView } from './components/AccountAnalyzerView';
@@ -35,6 +36,7 @@ function isEditableElement(target: EventTarget | null): boolean {
 }
 
 export const App: React.FC = () => {
+  const { t } = useI18n();
   const [activeTab, setActiveTab] = useState<NavTab>('trainer');
   const [bootReady, setBootReady] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(true);
@@ -211,7 +213,7 @@ export const App: React.FC = () => {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `mychesscoach-yedek-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `${t('app.backupFilenamePrefix')}-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -268,7 +270,7 @@ export const App: React.FC = () => {
     >
       {!bootReady ? (
         <div className="glass-panel flex min-h-[60vh] items-center justify-center p-10 text-base text-slate-300">
-          Repertuvarlar ve FSRS veritabanı hazırlanıyor...
+          {t('app.loadingDb')}
         </div>
       ) : (
         <>

@@ -22,6 +22,7 @@ import {
   X,
 } from 'lucide-react';
 import type { EngineStatus } from '../lib/stockfishWorker';
+import { useI18n, type TranslationKey } from '../lib/i18n';
 
 export type NavTab = 'trainer' | 'repertoire' | 'bot' | 'analyzer' | 'stats';
 
@@ -48,12 +49,12 @@ interface GlassLayoutProps {
   children: React.ReactNode;
 }
 
-const NAV_ITEMS: Array<{ id: NavTab; label: string; icon: React.ComponentType<{ className?: string }> }> = [
-  { id: 'trainer', label: 'Antrenman', icon: GraduationCap },
-  { id: 'repertoire', label: 'Repertuvar', icon: BookOpen },
-  { id: 'bot', label: 'Feda Botu', icon: Flame },
-  { id: 'analyzer', label: 'Hesap Analizi', icon: Activity },
-  { id: 'stats', label: 'İstatistik', icon: BarChart3 },
+const NAV_ITEMS: Array<{ id: NavTab; labelKey: TranslationKey; icon: React.ComponentType<{ className?: string }> }> = [
+  { id: 'trainer', labelKey: 'nav.trainer', icon: GraduationCap },
+  { id: 'repertoire', labelKey: 'nav.repertoire', icon: BookOpen },
+  { id: 'bot', labelKey: 'nav.bot', icon: Flame },
+  { id: 'analyzer', labelKey: 'nav.analyzer', icon: Activity },
+  { id: 'stats', labelKey: 'nav.stats', icon: BarChart3 },
 ];
 
 export const GlassLayout: React.FC<GlassLayoutProps> = ({
@@ -78,6 +79,7 @@ export const GlassLayout: React.FC<GlassLayoutProps> = ({
   onImportBackup,
   children,
 }) => {
+  const { lang, setLang, t } = useI18n();
   const [busyMsg, setBusyMsg] = useState<string | null>(null);
   const [tokenDraft, setTokenDraft] = useState(lichessToken);
   const [geminiKeyDraft, setGeminiKeyDraft] = useState(geminiApiKey);
@@ -112,40 +114,34 @@ export const GlassLayout: React.FC<GlassLayoutProps> = ({
   const handleSaveGeminiKey = async () => {
     await onSaveGeminiApiKey(geminiKeyDraft.trim());
     setBusyMsg(
-      geminiKeyDraft.trim()
-        ? 'Gemini Vision API Anahtarı kaydedildi. Fotoğraftan Tahta OCR artık Gemini 2.5 Flash kullanacak.'
-        : 'Gemini API Anahtarı temizlendi. OCR varsayılan Çevrimdışı CV modunu kullanacak.',
+      geminiKeyDraft.trim() ? t('settings.msgGeminiSaved') : t('settings.msgGeminiCleared'),
     );
   };
 
   const handleReset = async () => {
-    setBusyMsg('Varsayılan repertuvarlar sıfırlanıyor...');
+    setBusyMsg(t('settings.msgResetting'));
     try {
       await onResetStarters();
-      setBusyMsg('Trompowsky, Caro-Kann ve Slav başlangıç paketleri yenilendi.');
+      setBusyMsg(t('settings.msgResetDone'));
     } catch (e) {
-      setBusyMsg(e instanceof Error ? e.message : 'Sıfırlama başarısız oldu.');
+      setBusyMsg(e instanceof Error ? e.message : t('settings.msgResetFailed'));
     }
   };
 
   const handleSaveToken = async () => {
     await onSaveLichessToken(tokenDraft.trim());
-    setBusyMsg(
-      tokenDraft.trim()
-        ? 'Lichess API Token kaydedildi. Açılış Gezgini artık yetkili istek gönderecek.'
-        : 'Lichess API Token temizlendi.',
-    );
+    setBusyMsg(tokenDraft.trim() ? t('settings.msgTokenSaved') : t('settings.msgTokenCleared'));
   };
 
   const handleImportChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    setBusyMsg('Yedek içe aktarılıyor...');
+    setBusyMsg(t('settings.msgImporting'));
     try {
       await onImportBackup(file);
-      setBusyMsg('Yedek başarıyla yüklendi.');
+      setBusyMsg(t('settings.msgImportDone'));
     } catch (err) {
-      setBusyMsg(err instanceof Error ? err.message : 'Yedek okunamadı.');
+      setBusyMsg(err instanceof Error ? err.message : t('settings.msgImportFailed'));
     } finally {
       e.target.value = '';
     }
@@ -160,12 +156,12 @@ export const GlassLayout: React.FC<GlassLayoutProps> = ({
         : 'bg-rose-400 shadow-[0_0_8px_rgba(251,113,133,0.8)]';
 
   const engineTooltip = !stockfishEnabled
-    ? 'Yerel Stockfish motorunu aç'
+    ? t('sidebar.engineEnableTip')
     : engineStatus === 'unavailable'
-      ? `Stockfish Hatası: ${engineReason ?? 'Bilinmeyen hata'}`
+      ? t('sidebar.engineErrorTip', { reason: engineReason ?? t('sidebar.engineUnknownError') })
       : engineStatus === 'loading'
-        ? 'Stockfish UCI başlatılıyor...'
-        : 'Stockfish hazır (tıklayarak kapatabilirsiniz)';
+        ? t('sidebar.engineStartingTip')
+        : t('sidebar.engineReadyTip');
 
   return (
     <div
@@ -196,7 +192,7 @@ export const GlassLayout: React.FC<GlassLayoutProps> = ({
                 <div className="flex items-center gap-2.5 min-w-0">
                   <div
                     className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-sky-400/35 to-indigo-500/35 border border-white/25 shadow-inner"
-                    title="MyChessCoach — Açılış Antrenörü"
+                    title={`MyChessCoach — ${t('app.subtitle')}`}
                   >
                     <Sparkles className="h-4 w-4 text-sky-200" />
                   </div>
@@ -205,14 +201,14 @@ export const GlassLayout: React.FC<GlassLayoutProps> = ({
                       <h1 className="text-sm font-semibold tracking-tight text-white truncate">
                         MyChessCoach
                       </h1>
-                      <p className="text-[11px] text-slate-400 truncate">Açılış Antrenörü</p>
+                      <p className="text-[11px] text-slate-400 truncate">{t('app.subtitle')}</p>
                     </div>
                   )}
                 </div>
                 <button
                   type="button"
                   onClick={() => setManualCollapsed(!isSidebarCollapsed)}
-                  title={isSidebarCollapsed ? 'Kenar çubuğunu genişlet' : 'Kenar çubuğunu daralt'}
+                  title={isSidebarCollapsed ? t('sidebar.expand') : t('sidebar.collapse')}
                   className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl text-slate-400 hover:bg-white/10 hover:text-white transition cursor-pointer"
                 >
                   {isSidebarCollapsed ? (
@@ -223,16 +219,17 @@ export const GlassLayout: React.FC<GlassLayoutProps> = ({
                 </button>
               </div>
 
-              <nav className={`space-y-1 ${isSidebarCollapsed ? 'w-full flex flex-col items-center' : ''}`} aria-label="Ana menü">
+              <nav className={`space-y-1 ${isSidebarCollapsed ? 'w-full flex flex-col items-center' : ''}`} aria-label={t('nav.mainMenu')}>
                 {NAV_ITEMS.map((item) => {
                   const Icon = item.icon;
                   const active = activeTab === item.id;
+                  const label = t(item.labelKey);
                   return (
                     <button
                       key={item.id}
                       type="button"
                       onClick={() => onTabChange(item.id)}
-                      title={item.label}
+                      title={label}
                       className={`group relative flex items-center transition-all cursor-pointer ${
                         isSidebarCollapsed
                           ? 'h-10 w-10 justify-center rounded-xl'
@@ -249,7 +246,7 @@ export const GlassLayout: React.FC<GlassLayoutProps> = ({
                             active ? 'text-sky-300' : 'text-slate-400 group-hover:text-slate-200'
                           }`}
                         />
-                        {!isSidebarCollapsed && <span className="truncate">{item.label}</span>}
+                        {!isSidebarCollapsed && <span className="truncate">{label}</span>}
                       </span>
                       {item.id === 'trainer' && dueCount > 0 &&
                         (isSidebarCollapsed ? (
@@ -275,7 +272,7 @@ export const GlassLayout: React.FC<GlassLayoutProps> = ({
               <button
                 type="button"
                 onClick={onOpenOcr}
-                title="Fotoğraftan Tara (OCR — Ctrl+V)"
+                title={t('sidebar.scanPhotoTitle')}
                 className={
                   isSidebarCollapsed
                     ? 'flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-400/12 text-emerald-200 border border-emerald-300/25 hover:bg-emerald-400/20 transition cursor-pointer'
@@ -284,7 +281,7 @@ export const GlassLayout: React.FC<GlassLayoutProps> = ({
               >
                 <span className="flex items-center gap-2">
                   <Camera className="h-4 w-4 text-emerald-300 shrink-0" />
-                  {!isSidebarCollapsed && 'Fotoğraftan Tara'}
+                  {!isSidebarCollapsed && t('sidebar.scanPhoto')}
                 </span>
                 {!isSidebarCollapsed && (
                   <kbd className="rounded bg-white/10 px-1.5 py-0.5 text-[10px] text-emerald-200">
@@ -314,12 +311,12 @@ export const GlassLayout: React.FC<GlassLayoutProps> = ({
                     <span className={`h-2.5 w-2.5 rounded-full ${engineDotClass}`} />
                     <span className="text-xs text-slate-300">
                       {!stockfishEnabled
-                        ? 'Kapalı'
+                        ? t('sidebar.stockfishOff')
                         : engineStatus === 'ready'
-                          ? 'Hazır'
+                          ? t('sidebar.stockfishReady')
                           : engineStatus === 'loading'
-                            ? 'Yükleniyor'
-                            : 'Hata'}
+                            ? t('sidebar.stockfishLoading')
+                            : t('sidebar.stockfishError')}
                     </span>
                   </span>
                 )}
@@ -334,19 +331,60 @@ export const GlassLayout: React.FC<GlassLayoutProps> = ({
                 </div>
               )}
 
+              {/* Compact EN | TR Language Switcher */}
+              {isSidebarCollapsed ? (
+                <button
+                  type="button"
+                  onClick={() => setLang(lang === 'en' ? 'tr' : 'en')}
+                  className="glass-btn h-8 w-9 p-0 text-[10px] font-bold uppercase tracking-wider text-sky-200"
+                  title={t('lang.switchTitle')}
+                >
+                  {lang.toUpperCase()}
+                </button>
+              ) : (
+                <div
+                  className="flex items-center rounded-xl bg-black/30 p-0.5 border border-white/10"
+                  role="group"
+                  aria-label={t('lang.switchTitle')}
+                >
+                  <button
+                    type="button"
+                    onClick={() => setLang('en')}
+                    className={`flex-1 rounded-lg py-1 text-[11px] font-semibold transition cursor-pointer ${
+                      lang === 'en'
+                        ? 'bg-sky-400/25 text-white border border-sky-300/35'
+                        : 'text-slate-400 hover:text-slate-200 border border-transparent'
+                    }`}
+                  >
+                    EN
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setLang('tr')}
+                    className={`flex-1 rounded-lg py-1 text-[11px] font-semibold transition cursor-pointer ${
+                      lang === 'tr'
+                        ? 'bg-sky-400/25 text-white border border-sky-300/35'
+                        : 'text-slate-400 hover:text-slate-200 border border-transparent'
+                    }`}
+                  >
+                    TR
+                  </button>
+                </div>
+              )}
+
               <div className={isSidebarCollapsed ? 'flex flex-col gap-2' : 'grid grid-cols-2 gap-2'}>
                 <button
                   type="button"
                   onClick={onToggleSound}
                   className={isSidebarCollapsed ? 'glass-btn h-9 w-9 p-0' : 'glass-btn px-2.5 py-2 text-xs'}
-                  title={soundEnabled ? 'Ses açık (kapat)' : 'Sessiz (aç)'}
+                  title={soundEnabled ? t('sidebar.soundOnTip') : t('sidebar.soundOffTip')}
                 >
                   {soundEnabled ? (
                     <Volume2 className="h-4 w-4 text-emerald-300" />
                   ) : (
                     <VolumeX className="h-4 w-4 text-slate-400" />
                   )}
-                  {!isSidebarCollapsed && (soundEnabled ? 'Ses' : 'Sessiz')}
+                  {!isSidebarCollapsed && (soundEnabled ? t('sidebar.sound') : t('sidebar.muted'))}
                 </button>
                 <button
                   type="button"
@@ -355,10 +393,10 @@ export const GlassLayout: React.FC<GlassLayoutProps> = ({
                     onSettingsOpenChange(true);
                   }}
                   className={isSidebarCollapsed ? 'glass-btn h-9 w-9 p-0' : 'glass-btn px-2.5 py-2 text-xs'}
-                  title="Ayarlar & Yedekleme"
+                  title={t('sidebar.settingsTitle')}
                 >
                   <Settings className="h-4 w-4 text-slate-300" />
-                  {!isSidebarCollapsed && 'Ayarlar'}
+                  {!isSidebarCollapsed && t('sidebar.settings')}
                 </button>
               </div>
             </div>
@@ -376,9 +414,17 @@ export const GlassLayout: React.FC<GlassLayoutProps> = ({
           <div className="flex items-center gap-1.5">
             <button
               type="button"
+              onClick={() => setLang(lang === 'en' ? 'tr' : 'en')}
+              className="glass-btn px-2 py-1.5 text-[11px] font-bold text-sky-200"
+              title={t('lang.switchTitle')}
+            >
+              {lang.toUpperCase()}
+            </button>
+            <button
+              type="button"
               onClick={onOpenOcr}
               className="glass-btn px-2.5 py-1.5 text-xs text-emerald-200 border-emerald-300/30"
-              title="Fotoğraftan Tara (OCR)"
+              title={t('sidebar.scanPhotoTitle')}
             >
               <Camera className="h-3.5 w-3.5" />
             </button>
@@ -391,7 +437,7 @@ export const GlassLayout: React.FC<GlassLayoutProps> = ({
               <span className={`h-2 w-2 rounded-full ${engineDotClass}`} />
               <Cpu className="h-3.5 w-3.5" />
             </button>
-            <button type="button" onClick={onToggleSound} className="glass-btn p-1.5" title="Ses">
+            <button type="button" onClick={onToggleSound} className="glass-btn p-1.5" title={t('sidebar.sound')}>
               {soundEnabled ? <Volume2 className="h-4 w-4 text-emerald-300" /> : <VolumeX className="h-4 w-4 text-slate-400" />}
             </button>
             <button
@@ -401,7 +447,7 @@ export const GlassLayout: React.FC<GlassLayoutProps> = ({
                 onSettingsOpenChange(true);
               }}
               className="glass-btn p-1.5"
-              title="Ayarlar"
+              title={t('sidebar.settings')}
             >
               <Settings className="h-4 w-4" />
             </button>
@@ -415,7 +461,7 @@ export const GlassLayout: React.FC<GlassLayoutProps> = ({
 
         {/* Mobile Floating Bottom Dock (< 640px) */}
         <nav
-          aria-label="Mobil menü"
+          aria-label={t('nav.mobileMenu')}
           className="glass-dock fixed bottom-3 left-3 right-3 z-30 flex items-center justify-around rounded-2xl px-2 py-1.5 sm:hidden"
         >
           {NAV_ITEMS.map((item) => {
@@ -431,7 +477,7 @@ export const GlassLayout: React.FC<GlassLayoutProps> = ({
                 }`}
               >
                 <Icon className="h-4 w-4" />
-                <span>{item.label}</span>
+                <span>{t(item.labelKey)}</span>
                 {item.id === 'trainer' && dueCount > 0 && (
                   <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-sky-400 px-1 text-[10px] font-bold text-slate-950">
                     {dueCount}
@@ -455,8 +501,8 @@ export const GlassLayout: React.FC<GlassLayoutProps> = ({
           >
             <div className="flex items-center justify-between">
               <div>
-                <h2 className="text-lg font-semibold text-white">Ayarlar &amp; Yedekleme</h2>
-                <p className="text-xs text-slate-400">Lichess Token, başlangıç paketleri ve yerel veritabanı</p>
+                <h2 className="text-lg font-semibold text-white">{t('settings.title')}</h2>
+                <p className="text-xs text-slate-400">{t('settings.subtitle')}</p>
               </div>
               <button
                 type="button"
@@ -473,7 +519,7 @@ export const GlassLayout: React.FC<GlassLayoutProps> = ({
                 <div className="flex items-center justify-between gap-2">
                   <h3 className="text-sm font-semibold text-white flex items-center gap-2">
                     <KeyRound className="h-4 w-4 text-sky-300" />
-                    Lichess API Token (Açılış Gezgini)
+                    {t('settings.lichessTitle')}
                   </h3>
                   <a
                     href="https://lichess.org/account/oauth/token/create?description=MyChessCoach"
@@ -481,12 +527,12 @@ export const GlassLayout: React.FC<GlassLayoutProps> = ({
                     rel="noreferrer"
                     className="inline-flex items-center gap-1 text-xs text-sky-300 hover:text-sky-200 underline"
                   >
-                    Ücretsiz Token Al
+                    {t('settings.getFreeToken')}
                     <ExternalLink className="h-3 w-3" />
                   </a>
                 </div>
                 <p className="text-xs text-slate-400 leading-relaxed">
-                  Lichess Explorer HTTP 401 uyarısını çözmek için ücretsiz kişisel erişim anahtarınızı (herhangi bir özel izin işaretlemeden) buraya yapıştırabilirsiniz. Yalnızca cihazınızda saklanır.
+                  {t('settings.lichessDesc')}
                 </p>
                 <div className="flex gap-2">
                   <input
@@ -502,7 +548,7 @@ export const GlassLayout: React.FC<GlassLayoutProps> = ({
                     className="glass-btn glass-btn-primary px-4 py-2 text-xs shrink-0"
                   >
                     <Save className="h-3.5 w-3.5" />
-                    Kaydet
+                    {t('settings.save')}
                   </button>
                 </div>
               </div>
@@ -512,7 +558,7 @@ export const GlassLayout: React.FC<GlassLayoutProps> = ({
                 <div className="flex items-center justify-between gap-2">
                   <h3 className="text-sm font-semibold text-white flex items-center gap-2">
                     <Camera className="h-4 w-4 text-emerald-300" />
-                    Gemini Vision API Key (Tahta OCR — Opsiyonel)
+                    {t('settings.geminiTitle')}
                   </h3>
                   <a
                     href="https://aistudio.google.com/apikey"
@@ -520,12 +566,12 @@ export const GlassLayout: React.FC<GlassLayoutProps> = ({
                     rel="noreferrer"
                     className="inline-flex items-center gap-1 text-xs text-emerald-300 hover:text-emerald-200 underline"
                   >
-                    Ücretsiz Anahtar Al
+                    {t('settings.getFreeKey')}
                     <ExternalLink className="h-3 w-3" />
                   </a>
                 </div>
                 <p className="text-xs text-slate-400 leading-relaxed">
-                  Kamera fotoğrafları, YouTube kareleri ve her türlü tahta temasında en yüksek doğruluk için ücretsiz Google AI Studio anahtarınızı ekleyin. Boş bırakılırsa %100 çevrimdışı yerel CV motoru çalışır.
+                  {t('settings.geminiDesc')}
                 </p>
                 <div className="flex gap-2">
                   <input
@@ -541,15 +587,15 @@ export const GlassLayout: React.FC<GlassLayoutProps> = ({
                     className="glass-btn glass-btn-emerald px-4 py-2 text-xs shrink-0"
                   >
                     <Save className="h-3.5 w-3.5" />
-                    Kaydet
+                    {t('settings.save')}
                   </button>
                 </div>
               </div>
 
               <div className="glass-panel-soft p-4 space-y-2.5">
-                <h3 className="text-sm font-semibold text-white">Başlangıç Repertuvar Paketleri</h3>
+                <h3 className="text-sm font-semibold text-white">{t('settings.startersTitle')}</h3>
                 <p className="text-xs text-slate-400 leading-relaxed">
-                  Trompowsky Saldırısı (Beyaz), Caro-Kann Savunması ve Slav Savunması (Siyah) paketlerini tüm Türkçe açıklamaları ve oklarıyla ilk haline döndürür. Özel repertuvarlarınız korunur.
+                  {t('settings.startersDesc')}
                 </p>
                 <button
                   type="button"
@@ -557,14 +603,14 @@ export const GlassLayout: React.FC<GlassLayoutProps> = ({
                   className="glass-btn px-3.5 py-2 text-xs text-amber-200 border-amber-300/30"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
-                  Varsayılan Repertuvarları Sıfırla
+                  {t('settings.resetStarters')}
                 </button>
               </div>
 
               <div className="glass-panel-soft p-4 space-y-2.5">
-                <h3 className="text-sm font-semibold text-white">Tam JSON Yedekleme</h3>
+                <h3 className="text-sm font-semibold text-white">{t('settings.backupTitle')}</h3>
                 <p className="text-xs text-slate-400">
-                  Tüm repertuvarlarınızı, FSRS kartlarınızı ve çalışma geçmişinizi tek bir JSON dosyası olarak dışa veya içe aktarın.
+                  {t('settings.backupDesc')}
                 </p>
                 <div className="flex flex-wrap gap-2">
                   <button
@@ -573,7 +619,7 @@ export const GlassLayout: React.FC<GlassLayoutProps> = ({
                     className="glass-btn glass-btn-primary px-3.5 py-2 text-xs"
                   >
                     <Download className="h-3.5 w-3.5" />
-                    JSON Yedek İndir
+                    {t('settings.exportJson')}
                   </button>
                   <button
                     type="button"
@@ -581,7 +627,7 @@ export const GlassLayout: React.FC<GlassLayoutProps> = ({
                     className="glass-btn px-3.5 py-2 text-xs"
                   >
                     <Upload className="h-3.5 w-3.5" />
-                    JSON Yedek Yükle
+                    {t('settings.importJson')}
                   </button>
                   <input
                     ref={fileInputRef}
@@ -594,13 +640,13 @@ export const GlassLayout: React.FC<GlassLayoutProps> = ({
               </div>
 
               <div className="glass-panel-soft p-4 space-y-1.5">
-                <h3 className="text-sm font-semibold text-white">Klavye Kısayolları</h3>
+                <h3 className="text-sm font-semibold text-white">{t('settings.shortcutsTitle')}</h3>
                 <div className="grid grid-cols-2 gap-2 text-xs text-slate-300 pt-1">
-                  <div><kbd className="rounded bg-white/10 px-1.5 py-0.5 text-[11px]">Ctrl+V</kbd> Fotoğraftan tahta tara (OCR)</div>
-                  <div><kbd className="rounded bg-white/10 px-1.5 py-0.5 text-[11px]">←</kbd> / <kbd className="rounded bg-white/10 px-1.5 py-0.5 text-[11px]">→</kbd> Hamlede gezin</div>
-                  <div><kbd className="rounded bg-white/10 px-1.5 py-0.5 text-[11px]">F</kbd> Tahtayı çevir</div>
-                  <div><kbd className="rounded bg-white/10 px-1.5 py-0.5 text-[11px]">H</kbd> İpucu göster</div>
-                  <div><kbd className="rounded bg-white/10 px-1.5 py-0.5 text-[11px]">Sağ Tık</kbd> Ok / kare çiz</div>
+                  <div><kbd className="rounded bg-white/10 px-1.5 py-0.5 text-[11px]">Ctrl+V</kbd> {t('settings.shortcutOcr')}</div>
+                  <div><kbd className="rounded bg-white/10 px-1.5 py-0.5 text-[11px]">←</kbd> / <kbd className="rounded bg-white/10 px-1.5 py-0.5 text-[11px]">→</kbd> {t('settings.shortcutNav')}</div>
+                  <div><kbd className="rounded bg-white/10 px-1.5 py-0.5 text-[11px]">F</kbd> {t('settings.shortcutFlip')}</div>
+                  <div><kbd className="rounded bg-white/10 px-1.5 py-0.5 text-[11px]">H</kbd> {t('settings.shortcutHint')}</div>
+                  <div><kbd className="rounded bg-white/10 px-1.5 py-0.5 text-[11px]">{t('settings.shortcutRightClick')}</kbd> {t('settings.shortcutDraw')}</div>
                 </div>
               </div>
             </div>

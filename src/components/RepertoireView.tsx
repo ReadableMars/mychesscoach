@@ -36,6 +36,7 @@ import {
 } from '../lib/chessTree';
 import type { ExplorerBracket, ExplorerMove } from '../lib/explorerApi';
 import { createInitialFsrsRecord } from '../lib/fsrsEngine';
+import { useI18n } from '../lib/i18n';
 import { importPgnIntoNodes } from '../lib/pgnImport';
 import { soundEngine } from '../lib/sound';
 import { stockfishEngine, type EngineEval, type EngineStatus } from '../lib/stockfishWorker';
@@ -73,6 +74,7 @@ export const RepertoireView: React.FC<RepertoireViewProps> = ({
   onClearExternalAnalysisFen,
   onOpenOcr,
 }) => {
+  const { t } = useI18n();
   const [activeRepId, setActiveRepId] = useState<string>(repertoires[0]?.id ?? '');
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [activeChapterFilter, setActiveChapterFilter] = useState<string>('ALL');
@@ -206,9 +208,9 @@ export const RepertoireView: React.FC<RepertoireViewProps> = ({
 
       soundEngine.play(played.isCheck ? 'check' : played.captured ? 'capture' : 'move');
       setSelectedNodeId(newNode.id);
-      flashToast(`${played.san} repertuvara eklendi`);
+      flashToast(t('rep.toastAdded', { san: played.san }));
     },
-    [activeRep, currentNode, currentChildren],
+    [activeRep, currentNode, currentChildren, t],
   );
 
   const handleBoardMove = useCallback(
@@ -232,10 +234,16 @@ export const RepertoireView: React.FC<RepertoireViewProps> = ({
     (move: ExplorerMove) => {
       void playOrAddMove(
         move.uci,
-        `Açılış Gezgini (${explorerBracket}): %${move.frequencyPct.toFixed(0)} sıklık, B:%${move.whitePct.toFixed(0)} / =:%${move.drawPct.toFixed(0)} / S:%${move.blackPct.toFixed(0)}.`,
+        t('rep.explorerNote', {
+          bracket: explorerBracket,
+          freq: move.frequencyPct.toFixed(0),
+          w: move.whitePct.toFixed(0),
+          d: move.drawPct.toFixed(0),
+          b: move.blackPct.toFixed(0),
+        }),
       );
     },
-    [playOrAddMove, explorerBracket],
+    [playOrAddMove, explorerBracket, t],
   );
 
   const handleSaveNote = async () => {
@@ -244,7 +252,7 @@ export const RepertoireView: React.FC<RepertoireViewProps> = ({
       note: noteDraft.trim(),
       chapter: chapterDraft.trim() || currentNode.chapter,
     });
-    flashToast('Not kaydedildi');
+    flashToast(t('rep.toastNoteSaved'));
   };
 
   const handleUserShapesChange = useCallback(
@@ -271,7 +279,7 @@ export const RepertoireView: React.FC<RepertoireViewProps> = ({
       await db.fsrsCards.bulkDelete(toDelete);
     });
     setSelectedNodeId(parentId);
-    flashToast(`${toDelete.length} hamle silindi`);
+    flashToast(t('rep.toastDeleted', { count: toDelete.length }));
   };
 
   const handleToggleMainline = async () => {
@@ -282,7 +290,7 @@ export const RepertoireView: React.FC<RepertoireViewProps> = ({
         await db.nodes.update(sib.id, { isMainline: sib.id === currentNode.id });
       }
     });
-    flashToast(`${currentNode.moveSan} ana hat olarak işaretlendi`);
+    flashToast(t('rep.toastMainline', { san: currentNode.moveSan ?? '' }));
   };
 
   const handlePgnImport = async () => {
@@ -307,9 +315,9 @@ export const RepertoireView: React.FC<RepertoireViewProps> = ({
     });
 
     if (errors.length > 0) {
-      setPgnMsg(`${addedCount} yeni düğüm eklendi. Uyarı: ${errors[0]}`);
+      setPgnMsg(t('rep.pgnAddedWarn', { count: addedCount, error: errors[0] }));
     } else {
-      setPgnMsg(`${addedCount} yeni hamle ve ${newCards.length} FSRS kartı eklendi!`);
+      setPgnMsg(t('rep.pgnAddedOk', { count: addedCount, cards: newCards.length }));
       setPgnText('');
     }
   };
@@ -330,7 +338,7 @@ export const RepertoireView: React.FC<RepertoireViewProps> = ({
       moveUci: null,
       ply: 0,
       sideToMove: 'w',
-      note: newRepDesc.trim() || `${name} repertuvar başlangıcı.`,
+      note: newRepDesc.trim() || t('rep.customRepStart', { name }),
       arrows: [],
       isMainline: true,
       createdAt: now,
@@ -341,7 +349,7 @@ export const RepertoireView: React.FC<RepertoireViewProps> = ({
         id,
         name,
         side: newRepSide,
-        description: newRepDesc.trim() || 'Özel kullanıcı repertuvarı.',
+        description: newRepDesc.trim() || t('rep.customRepDesc'),
         accent: newRepSide === 'white' ? '#38bdf8' : '#f472b6',
         isStarter: false,
         createdAt: now,
@@ -356,7 +364,7 @@ export const RepertoireView: React.FC<RepertoireViewProps> = ({
     setNewRepName('');
     setNewRepDesc('');
     setNewRepOpen(false);
-    flashToast(`"${name}" oluşturuldu`);
+    flashToast(t('rep.toastCreated', { name }));
   };
 
   useEffect(() => {
@@ -427,7 +435,9 @@ export const RepertoireView: React.FC<RepertoireViewProps> = ({
             >
               <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: rep.accent }} />
               {rep.name}
-              <span className="text-xs opacity-70">({rep.side === 'white' ? 'B' : 'S'})</span>
+              <span className="text-xs opacity-70">
+                ({rep.side === 'white' ? t('common.whiteShort') : t('common.blackShort')})
+              </span>
             </button>
           ))}
         </div>
@@ -440,7 +450,7 @@ export const RepertoireView: React.FC<RepertoireViewProps> = ({
               className="glass-btn px-3.5 py-2 text-xs text-emerald-200 border-emerald-400/30"
             >
               <Camera className="h-4 w-4" />
-              Fotoğraftan Tara (OCR)
+              {t('rep.scanOcr')}
             </button>
           )}
           <button
@@ -452,7 +462,7 @@ export const RepertoireView: React.FC<RepertoireViewProps> = ({
             className="glass-btn px-3.5 py-2 text-xs"
           >
             <FileUp className="h-4 w-4 text-sky-300" />
-            PGN İçe Aktar
+            {t('rep.importPgn')}
           </button>
           <button
             type="button"
@@ -460,7 +470,7 @@ export const RepertoireView: React.FC<RepertoireViewProps> = ({
             className="glass-btn glass-btn-emerald px-3.5 py-2 text-xs"
           >
             <FolderPlus className="h-4 w-4" />
-            Yeni Repertuvar
+            {t('rep.newRep')}
           </button>
         </div>
       </div>
@@ -470,7 +480,7 @@ export const RepertoireView: React.FC<RepertoireViewProps> = ({
         <div className="glass-panel-soft border-emerald-400/30 bg-emerald-500/10 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
           <div className="space-y-0.5 min-w-0">
             <div className="text-xs font-semibold text-emerald-200">
-              📸 OCR Analiz Modu — Canlı Stockfish Değerlendirmesi
+              {t('rep.ocrModeTitle')}
             </div>
             <div className="font-mono text-[11px] text-slate-300 truncate max-w-[680px]">
               {activeAnalysisEntry.fen}
@@ -481,12 +491,12 @@ export const RepertoireView: React.FC<RepertoireViewProps> = ({
               type="button"
               onClick={() => {
                 void navigator.clipboard.writeText(activeAnalysisEntry.fen);
-                flashToast('FEN kopyalandı');
+                flashToast(t('common.fenCopied'));
               }}
               className="glass-btn px-3 py-1.5 text-xs"
             >
               <Copy className="h-3.5 w-3.5" />
-              FEN Kopyala
+              {t('common.copyFen')}
             </button>
             <button
               type="button"
@@ -497,7 +507,7 @@ export const RepertoireView: React.FC<RepertoireViewProps> = ({
               className="glass-btn glass-btn-primary px-3 py-1.5 text-xs"
             >
               <RotateCcw className="h-3.5 w-3.5" />
-              Repertuvara Dön
+              {t('rep.backToRep')}
             </button>
           </div>
         </div>
@@ -541,7 +551,7 @@ export const RepertoireView: React.FC<RepertoireViewProps> = ({
               engineReason={engineReason}
               footerExtra={
                 <span className="text-xs text-slate-400">
-                  {isAnalysisMode ? 'Serbest analiz: tahtada hamle deneyebilirsiniz' : 'Sağ tıkla ok çiz (otomatik kaydolur)'}
+                  {isAnalysisMode ? t('rep.freeAnalysisHint') : t('rep.drawArrowHint')}
                 </span>
               }
             />
@@ -567,17 +577,19 @@ export const RepertoireView: React.FC<RepertoireViewProps> = ({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <GitBranch className="h-4 w-4 text-sky-300" />
-                <h3 className="text-base font-semibold text-white">Varyantlar</h3>
-                <span className="text-xs text-slate-400">({variationLines.length} hat)</span>
+                <h3 className="text-base font-semibold text-white">{t('rep.variations')}</h3>
+                <span className="text-xs text-slate-400">
+                  {t('rep.linesCount', { count: variationLines.length })}
+                </span>
               </div>
               {chapters.length > 1 && (
                 <select
                   value={activeChapterFilter}
                   onChange={(e) => setActiveChapterFilter(e.target.value)}
                   className="glass-input px-2.5 py-1.5 text-xs max-w-[210px]"
-                  aria-label="Varyant filtresi"
+                  aria-label={t('rep.variationFilter')}
                 >
-                  <option value="ALL">Tüm Hatlar</option>
+                  <option value="ALL">{t('rep.allLines')}</option>
                   {chapters.map((ch) => (
                     <option key={ch} value={ch}>
                       {ch}
@@ -590,7 +602,7 @@ export const RepertoireView: React.FC<RepertoireViewProps> = ({
             <div className="space-y-2.5 max-h-[340px] overflow-y-auto pr-1">
               {variationLines.length === 0 ? (
                 <p className="py-6 text-center text-sm text-slate-400">
-                  Henüz hamle yok. Tahtada hamle oynayarak repertuvarınızı oluşturun.
+                  {t('rep.noMovesYet')}
                 </p>
               ) : (
                 variationLines.map(({ chapter, path }) => (
@@ -629,7 +641,7 @@ export const RepertoireView: React.FC<RepertoireViewProps> = ({
             {/* Direct Continuations from Current Node */}
             {currentChildren.length > 0 && (
               <div className="flex flex-wrap items-center gap-1.5 border-t border-white/10 pt-2.5">
-                <span className="text-xs text-slate-400 mr-1">Sonraki hamleler:</span>
+                <span className="text-xs text-slate-400 mr-1">{t('rep.nextMoves')}</span>
                 {currentChildren.map((child) => (
                   <button
                     key={child.id}
@@ -651,10 +663,10 @@ export const RepertoireView: React.FC<RepertoireViewProps> = ({
           <div className="glass-panel p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <span className="text-xs uppercase tracking-wider text-slate-400">Seçili Hamle</span>
+                <span className="text-xs uppercase tracking-wider text-slate-400">{t('rep.selectedMove')}</span>
                 <h3 className="text-lg font-semibold text-white">
                   {currentNode?.ply === 0
-                    ? `${activeRep?.name} — Başlangıç`
+                    ? `${activeRep?.name} — ${t('rep.start')}`
                     : formatMoveNumber(currentNode?.ply ?? 0, currentNode?.moveSan ?? '')}
                 </h3>
               </div>
@@ -669,16 +681,16 @@ export const RepertoireView: React.FC<RepertoireViewProps> = ({
                     }`}
                   >
                     <Star className="h-3.5 w-3.5" />
-                    Ana Hat
+                    {t('rep.mainline')}
                   </button>
                   <button
                     type="button"
                     onClick={() => void handleDeleteSelectedSubtree()}
                     className="glass-btn px-3 py-1.5 text-xs text-rose-200 border-rose-400/35"
-                    title="Seçili hamleyi ve devamını sil"
+                    title={t('rep.deleteSelectedTitle')}
                   >
                     <Trash2 className="h-3.5 w-3.5" />
-                    Seçiliyi Sil
+                    {t('rep.deleteSelected')}
                   </button>
                 </div>
               )}
@@ -691,25 +703,25 @@ export const RepertoireView: React.FC<RepertoireViewProps> = ({
             )}
 
             <div className="space-y-2">
-              <label className="block text-xs font-medium text-slate-400">Bölüm / Varyant Adı</label>
+              <label className="block text-xs font-medium text-slate-400">{t('rep.chapterLabel')}</label>
               <input
                 type="text"
                 value={chapterDraft}
                 onChange={(e) => setChapterDraft(e.target.value)}
-                placeholder="Örn: Trompowsky vs 2...Ne4"
+                placeholder={t('rep.chapterPlaceholder')}
                 className="glass-input w-full px-3 py-2 text-sm"
               />
             </div>
 
             <div className="space-y-2">
               <label className="block text-xs font-medium text-slate-400">
-                Stratejik &quot;Neden?&quot; Notu
+                {t('rep.noteLabel')}
               </label>
               <textarea
                 rows={4}
                 value={noteDraft}
                 onChange={(e) => setNoteDraft(e.target.value)}
-                placeholder="Bu hamlenin amacını ve stratejik planını yazın..."
+                placeholder={t('rep.notePlaceholder')}
                 className="glass-input w-full resize-none px-3 py-2.5 text-sm leading-relaxed"
               />
             </div>
@@ -721,7 +733,7 @@ export const RepertoireView: React.FC<RepertoireViewProps> = ({
                 className="glass-btn glass-btn-primary px-4 py-2 text-sm"
               >
                 <Save className="h-4 w-4" />
-                Notu Kaydet
+                {t('rep.saveNote')}
               </button>
               {saveToast && <span className="text-sm font-medium text-emerald-300">{saveToast}</span>}
             </div>
@@ -739,10 +751,10 @@ export const RepertoireView: React.FC<RepertoireViewProps> = ({
             <div className="flex items-center justify-between">
               <div>
                 <h2 className="text-base font-semibold text-white">
-                  PGN / Lichess Study İçe Aktar — {activeRep?.name}
+                  {t('rep.pgnModalTitle', { name: activeRep?.name ?? '' })}
                 </h2>
                 <p className="text-xs text-slate-400">
-                  Parantezli varyantları, yorumları ve [%cal] oklarını destekler.
+                  {t('rep.pgnModalDesc')}
                 </p>
               </div>
               <button type="button" onClick={() => setPgnModalOpen(false)} className="glass-btn p-2">
@@ -754,7 +766,7 @@ export const RepertoireView: React.FC<RepertoireViewProps> = ({
               type="text"
               value={pgnChapter}
               onChange={(e) => setPgnChapter(e.target.value)}
-              placeholder="Bölüm adı (opsiyonel)"
+              placeholder={t('rep.pgnChapterPlaceholder')}
               className="glass-input w-full px-3 py-2 text-sm"
             />
 
@@ -774,7 +786,7 @@ export const RepertoireView: React.FC<RepertoireViewProps> = ({
 
             <div className="flex justify-end gap-2">
               <button type="button" onClick={() => setPgnModalOpen(false)} className="glass-btn px-4 py-2 text-xs">
-                Kapat
+                {t('common.close')}
               </button>
               <button
                 type="button"
@@ -782,7 +794,7 @@ export const RepertoireView: React.FC<RepertoireViewProps> = ({
                 className="glass-btn glass-btn-primary px-4 py-2 text-xs"
               >
                 <Plus className="h-3.5 w-3.5" />
-                Repertuvara Ekle
+                {t('rep.addToRep')}
               </button>
             </div>
           </div>
@@ -797,7 +809,7 @@ export const RepertoireView: React.FC<RepertoireViewProps> = ({
         >
           <div className="glass-panel w-full max-w-md p-6 space-y-4" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between">
-              <h2 className="text-base font-semibold text-white">Yeni Repertuvar Oluştur</h2>
+              <h2 className="text-base font-semibold text-white">{t('rep.newRepTitle')}</h2>
               <button type="button" onClick={() => setNewRepOpen(false)} className="glass-btn p-2">
                 <X className="h-4 w-4" />
               </button>
@@ -808,7 +820,7 @@ export const RepertoireView: React.FC<RepertoireViewProps> = ({
                 type="text"
                 value={newRepName}
                 onChange={(e) => setNewRepName(e.target.value)}
-                placeholder="Örn: Sicilya Najdorf veya Şah-Hint"
+                placeholder={t('rep.newRepNamePlaceholder')}
                 className="glass-input w-full px-3 py-2 text-sm"
               />
               <div className="grid grid-cols-2 gap-2">
@@ -817,35 +829,35 @@ export const RepertoireView: React.FC<RepertoireViewProps> = ({
                   onClick={() => setNewRepSide('white')}
                   className={`glass-btn py-2 text-sm ${newRepSide === 'white' ? 'glass-btn-primary' : ''}`}
                 >
-                  ♔ Beyaz
+                  ♔ {t('common.white')}
                 </button>
                 <button
                   type="button"
                   onClick={() => setNewRepSide('black')}
                   className={`glass-btn py-2 text-sm ${newRepSide === 'black' ? 'glass-btn-primary' : ''}`}
                 >
-                  ♚ Siyah
+                  ♚ {t('common.black')}
                 </button>
               </div>
               <textarea
                 rows={3}
                 value={newRepDesc}
                 onChange={(e) => setNewRepDesc(e.target.value)}
-                placeholder="Kısa açıklama (opsiyonel)"
+                placeholder={t('rep.newRepDescPlaceholder')}
                 className="glass-input w-full px-3 py-2 text-sm"
               />
             </div>
 
             <div className="flex justify-end gap-2">
               <button type="button" onClick={() => setNewRepOpen(false)} className="glass-btn px-4 py-2 text-xs">
-                İptal
+                {t('common.cancel')}
               </button>
               <button
                 type="button"
                 onClick={() => void handleCreateRepertoire()}
                 className="glass-btn glass-btn-emerald px-4 py-2 text-xs"
               >
-                Oluştur
+                {t('common.create')}
               </button>
             </div>
           </div>

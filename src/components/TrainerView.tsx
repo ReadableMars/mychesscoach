@@ -33,6 +33,7 @@ import {
   uciToSquares,
 } from '../lib/chessTree';
 import { formatNextInterval, isCardDue, Rating, reviewCardInDb } from '../lib/fsrsEngine';
+import { useI18n } from '../lib/i18n';
 import { soundEngine } from '../lib/sound';
 import { stockfishEngine, type EngineEval, type EngineStatus } from '../lib/stockfishWorker';
 import { BoardPanel } from './BoardPanel';
@@ -66,6 +67,7 @@ export const TrainerView: React.FC<TrainerViewProps> = ({
   engineReason,
   onClearInitialScope,
 }) => {
+  const { t } = useI18n();
   const [mode, setMode] = useState<TrainerMode>('learn');
   const [selectedRepId, setSelectedRepId] = useState<string>(
     initialRepertoireId ?? repertoires[0]?.id ?? 'all',
@@ -281,8 +283,12 @@ export const TrainerView: React.FC<TrainerViewProps> = ({
         setDisplayArrows(node.arrows);
         setFeedback({
           tone: 'info',
-          title: `Hamle ${idx}/${learnLine.length - 1} — ${formatMoveNumber(node.ply, node.moveSan ?? '')}`,
-          body: node.note || 'Bu hamle varyantın temel stratejik fikrini oluşturur.',
+          title: t('trainer.moveProgress', {
+            idx,
+            total: learnLine.length - 1,
+            move: formatMoveNumber(node.ply, node.moveSan ?? ''),
+          }),
+          body: node.note || t('trainer.defaultStrategicNote'),
         });
       } else {
         const rep = repById.get(effectiveRepId);
@@ -309,12 +315,12 @@ export const TrainerView: React.FC<TrainerViewProps> = ({
         }
         setFeedback({
           tone: 'neutral',
-          title: 'Anında Test Başladı!',
-          body: `${activeLearnChapter} hattını ezberden oynayın. Rakip hamleleri otomatik yanıtlanacak.`,
+          title: t('trainer.quizStartedTitle'),
+          body: t('trainer.quizStartedBody', { chapter: activeLearnChapter }),
         });
       }
     },
-    [clearTimers, learnLine, repById, effectiveRepId, activeLearnChapter],
+    [clearTimers, learnLine, repById, effectiveRepId, activeLearnChapter, t],
   );
 
   useEffect(() => {
@@ -382,8 +388,8 @@ export const TrainerView: React.FC<TrainerViewProps> = ({
       ]);
       setFeedback({
         tone: 'info',
-        title: `İpucu — ${currentTargetNode.moveSan}`,
-        body: currentTargetNode.note || 'Yeşil okla gösterilen repertuvar hamlesini oynayın.',
+        title: t('trainer.hintTitle', { san: currentTargetNode.moveSan ?? '' }),
+        body: currentTargetNode.note || t('trainer.hintFsrsBody'),
       });
     } else if (mode === 'learn' && learnPhase === 'quiz') {
       const target = learnLine[learnStepIdx];
@@ -400,11 +406,11 @@ export const TrainerView: React.FC<TrainerViewProps> = ({
       ]);
       setFeedback({
         tone: 'info',
-        title: `İpucu — ${target.moveSan}`,
-        body: target.note || 'Gösterilen hamleyi oynayarak devam edin.',
+        title: t('trainer.hintTitle', { san: target.moveSan ?? '' }),
+        body: target.note || t('trainer.hintQuizBody'),
       });
     }
-  }, [mode, currentTargetNode, awaitingContinue, learnPhase, learnLine, learnStepIdx]);
+  }, [mode, currentTargetNode, awaitingContinue, learnPhase, learnLine, learnStepIdx, t]);
 
   const stepLearnGuide = useCallback(
     (delta: number) => {
@@ -423,11 +429,15 @@ export const TrainerView: React.FC<TrainerViewProps> = ({
       soundEngine.play('move');
       setFeedback({
         tone: 'info',
-        title: `Hamle ${nextIdx}/${learnLine.length - 1} — ${formatMoveNumber(node.ply, node.moveSan ?? '')}`,
-        body: node.note || 'Stratejik gelişim hamlesi.',
+        title: t('trainer.moveProgress', {
+          idx: nextIdx,
+          total: learnLine.length - 1,
+          move: formatMoveNumber(node.ply, node.moveSan ?? ''),
+        }),
+        body: node.note || t('trainer.defaultDevNote'),
       });
     },
-    [mode, learnPhase, learnLine, learnStepIdx, startGuidedLearn],
+    [mode, learnPhase, learnLine, learnStepIdx, startGuidedLearn, t],
   );
 
   useEffect(() => {
@@ -500,9 +510,12 @@ export const TrainerView: React.FC<TrainerViewProps> = ({
           setFeedback({
             tone: 'success',
             title: hadMistakeOnCurrent
-              ? `Doğru Hamle: ${matchedSibling.moveSan} (Oturum sonunda tekrar sorulacak)`
-              : `Harika! ${matchedSibling.moveSan} — Sonraki tekrar: ${intervalLabel}`,
-            body: matchedSibling.note || 'Repertuvar hamlesi başarıyla oynandı.',
+              ? t('trainer.correctRequeue', { san: matchedSibling.moveSan ?? '' })
+              : t('trainer.greatNextInterval', {
+                  san: matchedSibling.moveSan ?? '',
+                  interval: intervalLabel,
+                }),
+            body: matchedSibling.note || t('trainer.repMovePlayed'),
           });
           return;
         }
@@ -511,8 +524,11 @@ export const TrainerView: React.FC<TrainerViewProps> = ({
           setCheckingTolerance(true);
           setFeedback({
             tone: 'info',
-            title: 'Stockfish alternatif hamleyi değerlendiriyor...',
-            body: `${played.san} hamlesinin repertuvar hamlen ${currentTargetNode.moveSan} ile farkı ölçülüyor.`,
+            title: t('trainer.sfEvaluatingTitle'),
+            body: t('trainer.sfEvaluatingBody', {
+              played: played.san,
+              expected: currentTargetNode.moveSan ?? '',
+            }),
           });
           const tolerance = await stockfishEngine.compareMoveTolerance(
             displayFen,
@@ -527,8 +543,11 @@ export const TrainerView: React.FC<TrainerViewProps> = ({
             soundEngine.play('hint');
             setFeedback({
               tone: 'warning',
-              title: `Sağlam alternatif, ama repertuvar hamlen ${currentTargetNode.moveSan}`,
-              body: `Stockfish farkı yalnızca ${(Math.max(0, tolerance.diffCp ?? 0) / 100).toFixed(2)} piyon. Ceza uygulanmadı — şimdi ${currentTargetNode.moveSan} hamlesini dene!`,
+              title: t('trainer.solidAltTitle', { expected: currentTargetNode.moveSan ?? '' }),
+              body: t('trainer.solidAltBody', {
+                pawns: (Math.max(0, tolerance.diffCp ?? 0) / 100).toFixed(2),
+                expected: currentTargetNode.moveSan ?? '',
+              }),
             });
             setDisplayFen((f) => f);
             return;
@@ -549,10 +568,13 @@ export const TrainerView: React.FC<TrainerViewProps> = ({
         setDisplayArrows([...hintArrow, ...currentTargetNode.arrows]);
         setFeedback({
           tone: 'error',
-          title: `Beklenen hamle: ${currentTargetNode.moveSan} (Sen: ${played.san})`,
+          title: t('trainer.expectedMoveTitle', {
+            expected: currentTargetNode.moveSan ?? '',
+            played: played.san,
+          }),
           body:
             currentTargetNode.note ||
-            `Yeşil okla gösterilen ${currentTargetNode.moveSan} hamlesini oynayarak devam et.`,
+            t('trainer.expectedMoveBody', { expected: currentTargetNode.moveSan ?? '' }),
         });
         return;
       }
@@ -581,8 +603,8 @@ export const TrainerView: React.FC<TrainerViewProps> = ({
             soundEngine.play('mastery');
             setFeedback({
               tone: 'success',
-              title: `${activeLearnChapter} tamamlandı!`,
-              body: 'Tüm hamleler test edildi ve FSRS tekrar takvimine işlendi.',
+              title: t('trainer.chapterCompleteTitle', { chapter: activeLearnChapter }),
+              body: t('trainer.chapterCompleteBody'),
             });
             return;
           }
@@ -590,8 +612,8 @@ export const TrainerView: React.FC<TrainerViewProps> = ({
           const oppNode = learnLine[oppIdx];
           setFeedback({
             tone: 'success',
-            title: `Doğru: ${target.moveSan}`,
-            body: target.note || 'Devam ediyoruz...',
+            title: t('trainer.correctSan', { san: target.moveSan ?? '' }),
+            body: target.note || t('trainer.continuing'),
           });
 
           opponentTimerRef.current = window.setTimeout(() => {
@@ -605,8 +627,8 @@ export const TrainerView: React.FC<TrainerViewProps> = ({
               soundEngine.play('mastery');
               setFeedback({
                 tone: 'success',
-                title: `${activeLearnChapter} tamamlandı!`,
-                body: 'Varyantı başarıyla bitirdin ve FSRS takvimine eklendi.',
+                title: t('trainer.chapterCompleteTitle', { chapter: activeLearnChapter }),
+                body: t('trainer.chapterCompleteBody2'),
               });
             } else {
               setLearnStepIdx(nextUserIdx);
@@ -629,8 +651,8 @@ export const TrainerView: React.FC<TrainerViewProps> = ({
         setDisplayArrows([...hintArrow, ...target.arrows]);
         setFeedback({
           tone: 'error',
-          title: `Tekrar Dene — Doğru hamle: ${target.moveSan}`,
-          body: target.note || `Yeşil okla gösterilen ${target.moveSan} hamlesini oyna.`,
+          title: t('trainer.tryAgainTitle', { san: target.moveSan ?? '' }),
+          body: target.note || t('trainer.tryAgainBody', { san: target.moveSan ?? '' }),
         });
       }
     },
@@ -690,9 +712,9 @@ export const TrainerView: React.FC<TrainerViewProps> = ({
 
   const branchButtonLabel =
     mode === 'learn'
-      ? activeLearnChapter || 'Varyant Seç'
+      ? activeLearnChapter || t('trainer.selectVariation')
       : selectedChapter === 'ALL'
-        ? 'Tüm Varyantlar'
+        ? t('trainer.allVariations')
         : selectedChapter;
 
   return (
@@ -711,7 +733,7 @@ export const TrainerView: React.FC<TrainerViewProps> = ({
               }}
               className={`glass-btn px-3.5 py-2 text-sm ${selectedRepId === 'all' ? 'glass-btn-primary' : ''}`}
             >
-              Tümü
+              {t('common.all')}
             </button>
           )}
           {repertoires.map((rep) => {
@@ -746,7 +768,7 @@ export const TrainerView: React.FC<TrainerViewProps> = ({
               }`}
             >
               <BookOpenCheck className="h-4 w-4" />
-              Öğren
+              {t('trainer.learn')}
             </button>
             <button
               type="button"
@@ -758,7 +780,7 @@ export const TrainerView: React.FC<TrainerViewProps> = ({
               }`}
             >
               <GraduationCap className="h-4 w-4" />
-              Tekrar Et
+              {t('trainer.review')}
               <span className="rounded-full bg-white/15 px-1.5 py-0.5 text-[11px] font-semibold">
                 {dueScopedCards.length}
               </span>
@@ -792,7 +814,7 @@ export const TrainerView: React.FC<TrainerViewProps> = ({
                           : 'text-slate-300 hover:bg-white/[0.08]'
                       }`}
                     >
-                      <span>Tüm Varyantlar</span>
+                      <span>{t('trainer.allVariations')}</span>
                       {selectedChapter === 'ALL' && <Check className="h-4 w-4 text-sky-300" />}
                     </button>
                   )}
@@ -863,7 +885,7 @@ export const TrainerView: React.FC<TrainerViewProps> = ({
             footerExtra={
               currentRep && (
                 <span className="glass-pill text-xs">
-                  {currentRep.side === 'white' ? '♔ Beyaz Repertuvarı' : '♚ Siyah Repertuvarı'}
+                  {currentRep.side === 'white' ? t('trainer.whiteRep') : t('trainer.blackRep')}
                 </span>
               )
             }
@@ -883,23 +905,23 @@ export const TrainerView: React.FC<TrainerViewProps> = ({
                   />
                   {mode === 'learn'
                     ? learnPhase === 'guide'
-                      ? 'Rehberli Öğrenim'
+                      ? t('trainer.guidedLearn')
                       : learnPhase === 'quiz'
-                        ? 'Anında Test'
-                        : 'Tamamlandı'
-                    : 'FSRS Tekrar Oturumu'}
+                        ? t('trainer.instantQuiz')
+                        : t('trainer.completed')
+                    : t('trainer.fsrsSession')}
                 </span>
 
                 <span className="text-sm font-semibold text-sky-300 tabular-nums">
                   {mode === 'learn'
                     ? `${Math.min(learnStepIdx, Math.max(0, learnLine.length - 1))} / ${Math.max(0, learnLine.length - 1)}`
-                    : `${sessionQueue.length} kart kaldı`}
+                    : t('trainer.cardsLeft', { count: sessionQueue.length })}
                 </span>
               </div>
 
               <h2 className="text-2xl font-bold tracking-tight text-white leading-snug">
                 {mode === 'fsrs'
-                  ? currentTargetNode?.chapter ?? currentRep?.name ?? 'Tüm Kartlar Tamamlandı'
+                  ? currentTargetNode?.chapter ?? currentRep?.name ?? t('trainer.allCardsDone')
                   : activeLearnChapter || currentRep?.name}
               </h2>
 
@@ -921,7 +943,7 @@ export const TrainerView: React.FC<TrainerViewProps> = ({
               </div>
             )}
 
-            {/* Turkish "Neden?" Note & Live Feedback */}
+            {/* Strategic Note & Live Feedback */}
             {feedback ? (
               <div
                 className={`rounded-2xl border p-5 space-y-2.5 transition ${
@@ -947,9 +969,9 @@ export const TrainerView: React.FC<TrainerViewProps> = ({
               </div>
             ) : mode === 'fsrs' && currentTargetNode ? (
               <div className="rounded-2xl bg-white/[0.04] border border-white/10 p-5 space-y-2">
-                <p className="text-base font-medium text-white">Sıra sende!</p>
+                <p className="text-base font-medium text-white">{t('trainer.yourTurn')}</p>
                 <p className="text-[15px] text-slate-300 leading-relaxed">
-                  Repertuvarındaki en güçlü devam hamlesini tahtada oyna. Takılırsan <strong className="text-amber-200">İpucu (H)</strong> tuşuna basabilirsin.
+                  {t('trainer.yourTurnDesc')}
                 </p>
               </div>
             ) : null}
@@ -959,12 +981,12 @@ export const TrainerView: React.FC<TrainerViewProps> = ({
               <div className="glass-panel-soft p-6 text-center space-y-3">
                 <Trophy className="mx-auto h-10 w-10 text-emerald-300" />
                 <h3 className="text-lg font-semibold text-white">
-                  {sessionReviewed > 0 ? 'Oturum Tamamlandı!' : 'Şu an vadesi gelen kart yok'}
+                  {sessionReviewed > 0 ? t('trainer.sessionCompleteTitle') : t('trainer.noDueTitle')}
                 </h3>
                 <p className="text-sm text-slate-300 leading-relaxed">
                   {sessionReviewed > 0
-                    ? `${sessionReviewed} hamle tekrar edildi (${sessionClean} hatasız). Harika ilerleme!`
-                    : 'Tüm planlı tekrarlarını bitirdin. Serbest pratik yapabilir veya yeni bir hat öğrenebilirsin.'}
+                    ? t('trainer.sessionCompleteBody', { reviewed: sessionReviewed, clean: sessionClean })
+                    : t('trainer.noDueBody')}
                 </p>
               </div>
             )}
@@ -979,7 +1001,7 @@ export const TrainerView: React.FC<TrainerViewProps> = ({
                   onClick={() => stepLearnGuide(1)}
                   className="glass-btn glass-btn-primary flex-1 py-3.5 text-base font-semibold"
                 >
-                  {learnStepIdx >= learnLine.length - 1 ? 'Test Et' : 'Sonraki Hamle'}
+                  {learnStepIdx >= learnLine.length - 1 ? t('trainer.testIt') : t('trainer.nextMove')}
                   <ArrowRight className="h-5 w-5" />
                 </button>
                 <button
@@ -988,7 +1010,7 @@ export const TrainerView: React.FC<TrainerViewProps> = ({
                   className="glass-btn glass-btn-emerald px-5 py-3.5 text-sm font-semibold"
                 >
                   <Play className="h-4 w-4" />
-                  Test Et
+                  {t('trainer.testIt')}
                 </button>
               </div>
             )}
@@ -1001,14 +1023,14 @@ export const TrainerView: React.FC<TrainerViewProps> = ({
                   className="glass-btn flex-1 py-3 text-sm font-semibold text-amber-200 border-amber-300/35"
                 >
                   <Lightbulb className="h-4 w-4" />
-                  İpucu Göster (H)
+                  {t('trainer.showHint')}
                 </button>
                 <button
                   type="button"
                   onClick={() => startGuidedLearn('guide')}
                   className="glass-btn px-5 py-3 text-sm"
                 >
-                  Rehbere Dön
+                  {t('trainer.backToGuide')}
                 </button>
               </div>
             )}
@@ -1024,7 +1046,7 @@ export const TrainerView: React.FC<TrainerViewProps> = ({
                   }}
                   className="glass-btn glass-btn-emerald flex-1 py-3.5 text-base font-semibold"
                 >
-                  Sonraki Varyanta Geç
+                  {t('trainer.nextVariation')}
                   <ArrowRight className="h-5 w-5" />
                 </button>
                 <button
@@ -1033,7 +1055,7 @@ export const TrainerView: React.FC<TrainerViewProps> = ({
                   className="glass-btn px-5 py-3.5 text-sm"
                 >
                   <RefreshCw className="h-4 w-4" />
-                  Tekrar Test Et
+                  {t('trainer.quizAgain')}
                 </button>
               </div>
             )}
@@ -1044,7 +1066,7 @@ export const TrainerView: React.FC<TrainerViewProps> = ({
                 onClick={() => advanceFsrsQueue(hadMistakeOnCurrent)}
                 className="glass-btn glass-btn-primary w-full py-3.5 text-base font-semibold"
               >
-                Sonraki Hamle
+                {t('trainer.nextMove')}
                 <ArrowRight className="h-5 w-5" />
               </button>
             )}
@@ -1057,11 +1079,11 @@ export const TrainerView: React.FC<TrainerViewProps> = ({
                   className="glass-btn flex-1 py-3 text-sm font-semibold text-amber-200 border-amber-300/35"
                 >
                   <Lightbulb className="h-4 w-4" />
-                  İpucu Göster (H)
+                  {t('trainer.showHint')}
                 </button>
                 {stockfishEnabled && (
                   <span className="glass-pill text-xs text-emerald-200 border-emerald-400/25 py-1.5 px-3">
-                    Akıllı Tolerans: ±0.35
+                    {t('trainer.smartTolerance')}
                   </span>
                 )}
               </div>
@@ -1078,7 +1100,7 @@ export const TrainerView: React.FC<TrainerViewProps> = ({
                   className="glass-btn glass-btn-primary flex-1 py-3 text-sm font-semibold"
                 >
                   <RefreshCw className="h-4 w-4" />
-                  Tüm Kartları Pratik Et ({scopedCards.length})
+                  {t('trainer.practiceAll', { count: scopedCards.length })}
                 </button>
                 <button
                   type="button"
@@ -1086,7 +1108,7 @@ export const TrainerView: React.FC<TrainerViewProps> = ({
                   className="glass-btn glass-btn-emerald px-5 py-3 text-sm font-semibold"
                 >
                   <BookOpenCheck className="h-4 w-4" />
-                  Öğren Modu
+                  {t('trainer.learnMode')}
                 </button>
               </div>
             )}
